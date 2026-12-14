@@ -1,209 +1,67 @@
-"use client";
+import { ArrowRight, AppWindow, Video, Smartphone, Plus } from "lucide-react";
+import Link from "next/link";
 
-import { motion } from "framer-motion";
-import { Palette, Monitor, Layers, Zap, Video, Shield, Sparkles, MousePointer2 } from "lucide-react";
+const guides = [
+  {
+    icon: AppWindow,
+    title: "Document a feature",
+    description: "Paste a screenshot of your app or code editor. Add a browser frame, then adjust the padding so readers can see the details.",
+  },
+  {
+    icon: Video,
+    title: "Record a walkthrough",
+    description: "Share a tab or window and run through the steps. Try auto zoom to draw attention to movement, then check the result before you export.",
+  },
+  {
+    icon: Smartphone,
+    title: "Show a mobile design",
+    description: "Drop in a portrait screenshot and choose a phone frame. Use a vertical canvas for stories or a square one for a launch post.",
+  },
+];
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 24 },
-  visible: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.5, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] as const },
-  }),
-};
+const questions = [
+  ["What happens to my files?", "The editor decodes and renders media in your browser. Screen recordings stay in local browser storage. Saving a screenshot project keeps the original, including anything you masked. Share the exported image instead."],
+  ["Can I use the editor for free?", "Yes. You can open the editor, record and export without an account. ScreenToClean adds no watermark."],
+  ["How does auto zoom work?", "For imported clips, the editor estimates where to zoom from visual changes. It can miss small movements or pick up unrelated animation. Turn it off if the focus moves too often."],
+  ["Which format should I choose?", "PNG keeps small text sharp and supports transparency. JPEG works well for photos. Try WebP for a smaller image. Video export depends on the codecs your browser can encode."],
+  ["Why can't I record my screen?", "Capture requires a supported browser and your permission. Try a desktop browser, check screen recording permissions in your system settings or import a recording you already have."],
+];
 
 export default function Features() {
-  const features = [
-    {
-      icon: <Palette className="w-5 h-5" />,
-      title: "Beautiful backgrounds",
-      description: "Curated gradients, mesh patterns, and solid colors that make any screenshot pop instantly.",
-      stat: "40+",
-      statLabel: "presets",
-    },
-    {
-      icon: <Monitor className="w-5 h-5" />,
-      title: "Browser frames",
-      description: "Wrap your content in macOS, Windows, or Arc browser frames with a single click.",
-      stat: "4",
-      statLabel: "frame styles",
-    },
-    {
-      icon: <Layers className="w-5 h-5" />,
-      title: "Smart shadows & padding",
-      description: "Cinematic depth with perfectly tuned drop shadows and auto-calculated spacing.",
-      stat: "0",
-      statLabel: "manual work",
-    },
-    {
-      icon: <Zap className="w-5 h-5" />,
-      title: "Instant export",
-      description: "Everything runs in your browser. No uploads, no servers. Instant high-res PNG, WebP, or JPEG.",
-      stat: "<1s",
-      statLabel: "export time",
-    },
-  ];
-
-  const steps = [
-    {
-      title: "Drop your screenshot",
-      description: "Drag and drop any screenshot, image, or screen recording into the editor. Supports PNG, JPG, WebP, MP4, MOV, and WebM.",
-    },
-    {
-      title: "Pick a style",
-      description: "Choose from curated presets or fine-tune backgrounds, shadows, padding, and browser frames. Apply device mockups for mobile content.",
-    },
-    {
-      title: "Export & share",
-      description: "Download as a high-res image or video. Everything happens client-side — your files never leave your device.",
-    },
-    {
-      title: "Auto zoom (videos)",
-      description: "For screen recordings, the editor automatically detects cursor movement and applies smooth zoom-follow effects for professional demos.",
-    },
-  ];
-
-  const trustFeatures = [
-    {
-      icon: <Shield className="w-5 h-5" />,
-      title: "100% client-side",
-      description: "Your files never leave your browser. Zero server uploads, zero data collection.",
-    },
-    {
-      icon: <Video className="w-5 h-5" />,
-      title: "Video support",
-      description: "Style screen recordings with backgrounds, frames, and auto-zoom — then export as video.",
-    },
-    {
-      icon: <Sparkles className="w-5 h-5" />,
-      title: "Device mockups",
-      description: "iPhone, iPad, and dual-phone mockups to showcase mobile apps and responsive designs.",
-    },
-    {
-      icon: <MousePointer2 className="w-5 h-5" />,
-      title: "Cursor tracking",
-      description: "Smart motion detection follows cursor activity for smooth, professional zoom effects.",
-    },
-    {
-      icon: <Palette className="w-5 h-5" />,
-      title: "One-click presets",
-      description: "Master presets that set background, frame, shadows, and spacing in a single click.",
-    },
-    {
-      icon: <Zap className="w-5 h-5" />,
-      title: "Screen recorder",
-      description: "Built-in screen recorder with cursor tracking. Record, style, and export — all in one tool.",
-    },
-  ];
-
   return (
-    <>
-      {/* Features Section */}
-      <section id="features" className="py-24 relative z-10">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="mb-14">
-            <p className="text-sm font-medium text-[#1a1a1a]/40 mb-3">Features</p>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-[-0.03em] text-[#1a1a1a] mb-4 leading-tight">
-              Everything you need to<br />make screenshots shine
-            </h2>
-            <p className="text-[#1a1a1a]/45 text-base md:text-lg max-w-lg">
-              Built for creators, developers, and marketers who care about how their work looks.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-4">
-            {features.map((feature, i) => (
-              <motion.div
-                key={i}
-                custom={i}
-                initial="hidden"
-                whileInView="visible"
-                viewport={{ once: true, margin: "-40px" }}
-                variants={fadeUp}
-                className="bg-[#eee9e1] rounded-2xl p-6 md:p-7 border border-[#e5e0d8]/60 group hover:bg-[#eae4dc] transition-colors"
-              >
-                <div className="flex items-start justify-between mb-8">
-                  <div className="w-11 h-11 rounded-xl bg-[#1a1a1a] flex items-center justify-center text-white">
-                    {feature.icon}
-                  </div>
-                  <div className="text-right">
-                    <div className="text-2xl font-bold text-[#1a1a1a]">{feature.stat}</div>
-                    <div className="text-xs text-[#1a1a1a]/35">{feature.statLabel}</div>
-                  </div>
-                </div>
-                <h3 className="text-lg font-bold text-[#1a1a1a] mb-1.5">{feature.title}</h3>
-                <p className="text-[#1a1a1a]/50 text-sm leading-relaxed">{feature.description}</p>
-              </motion.div>
-            ))}
-          </div>
+    <div className="max-w-6xl px-6 sm:px-8 mx-auto">
+      <section id="guide" className="py-16 md:py-24">
+        <h2 className="text-3xl sm:text-4xl tracking-[-.045em] font-semibold">What are you making?</h2>
+        <div className="grid gap-8 md:grid-cols-3 mt-10">
+          {guides.map(({icon: Icon, title, description}) => (
+            <article key={title} className="border-t border-black/10 pt-6">
+              <Icon size={24} className="text-(--violet)" />
+              <h3 className="text-lg font-semibold tracking-tight mt-5 mb-2">{title}</h3>
+              <p className="text-(--secondary) text-[15px] leading-relaxed">{description}</p>
+            </article>
+          ))}
         </div>
       </section>
-
-      {/* How It Works Section */}
-      <section className="py-24 relative z-10">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="mb-14">
-            <p className="text-sm font-medium text-[#1a1a1a]/40 mb-3">How it works</p>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-[-0.03em] text-[#1a1a1a] mb-4 leading-tight">
-              Get up and running in minutes
-            </h2>
-            <p className="text-[#1a1a1a]/45 text-base">
-              Four simple steps to presentation-ready visuals.
-            </p>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {steps.map((step, i) => (
-              <motion.div
-                key={i}
-                custom={i}
-                initial="hidden"
-                whileInView="visible"
-                viewport={{ once: true, margin: "-40px" }}
-                variants={fadeUp}
-              >
-                <div className="text-6xl font-bold text-[#1a1a1a]/[0.06] tracking-[-0.04em] mb-3">
-                  {String(i + 1).padStart(2, '0')}
-                </div>
-                <h3 className="text-base font-bold text-[#1a1a1a] mb-2">{step.title}</h3>
-                <p className="text-sm text-[#1a1a1a]/45 leading-relaxed">{step.description}</p>
-              </motion.div>
-            ))}
-          </div>
+      <section id="faq" className="border-y border-black/10 py-14 md:py-20 grid md:grid-cols-[1fr_2fr] gap-8">
+        <h2 className="text-3xl sm:text-4xl tracking-[-.045em] font-semibold">FAQ</h2>
+        <div className="divide-y divide-black/10">
+          {questions.map(([question, answer]) => (
+            <details key={question} className="group">
+              <summary className="flex cursor-pointer items-center justify-between gap-4 py-5 font-semibold tracking-tight [&::-webkit-details-marker]:hidden">
+                {question}
+                <Plus size={18} className="shrink-0 group-open:rotate-45" />
+              </summary>
+              <p className="text-(--secondary) pb-6 leading-relaxed">{answer}</p>
+            </details>
+          ))}
         </div>
       </section>
-
-      {/* Capabilities Grid */}
-      <section className="py-24 relative z-10">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="mb-14">
-            <p className="text-sm font-medium text-[#1a1a1a]/40 mb-3">Capabilities</p>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-[-0.03em] text-[#1a1a1a] mb-4 leading-tight">
-              Powerful & private by design
-            </h2>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {trustFeatures.map((feature, i) => (
-              <motion.div
-                key={i}
-                custom={i}
-                initial="hidden"
-                whileInView="visible"
-                viewport={{ once: true, margin: "-40px" }}
-                variants={fadeUp}
-                className="bg-[#eee9e1] rounded-2xl p-6 border border-[#e5e0d8]/60"
-              >
-                <div className="w-11 h-11 rounded-xl bg-[#1a1a1a] flex items-center justify-center text-white mb-5">
-                  {feature.icon}
-                </div>
-                <h3 className="text-base font-bold text-[#1a1a1a] mb-1.5">{feature.title}</h3>
-                <p className="text-sm text-[#1a1a1a]/45 leading-relaxed">{feature.description}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
+      <section className="text-center py-20 md:py-28">
+        <h2 className="text-3xl sm:text-5xl font-semibold tracking-[-.05em] mb-7">Show what you built.</h2>
+        <Link href="/editor" className="inline-flex items-center gap-3 bg-(--violet) hover:bg-[#5336ca] text-white font-medium px-5 py-3 rounded-lg">
+          Open the editor <ArrowRight size={17} />
+        </Link>
       </section>
-    </>
+    </div>
   );
 }

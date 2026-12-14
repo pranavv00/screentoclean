@@ -1,116 +1,86 @@
 "use client";
 
-import { motion } from "framer-motion";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Check, MousePointer2, ShieldCheck } from "lucide-react";
+import { backgroundPresets } from "@/data/backgrounds";
+import styles from "./Hero.module.css";
+
+const swatches = backgroundPresets.filter(({id}) => ["s1", "s4", "o2", "na2", "d1"].includes(id));
 
 export default function Hero() {
+  const [background, setBackground] = useState(swatches[0]);
+  const [styled, setStyled] = useState(true);
+  const sample = background.id === "s1" ? "/editor#sample" : "/editor#sample:" + background.id;
+
   return (
-    <section className="relative pt-36 pb-24 overflow-hidden flex flex-col items-center">
-      <div className="max-w-4xl mx-auto px-6 relative z-10 flex flex-col items-center text-center">
-        <motion.h1
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="text-5xl md:text-7xl lg:text-[5.5rem] font-bold tracking-[-0.04em] mb-6 leading-[1.05] text-[#1a1a1a]"
-        >
-          The screenshot tool
-          <br />
-          <span className="text-[#1a1a1a]/30">
-            built for creators.
-          </span>
-        </motion.h1>
-
-        <motion.p
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-          className="text-base md:text-lg text-[#1a1a1a]/50 max-w-xl mb-10 leading-relaxed"
-        >
-          A simple, reliable way to transform boring screenshots and videos
-          into premium, presentation-ready visuals — in under 5 seconds.
-        </motion.p>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <Link
-            href="/editor"
-            className="group inline-flex items-center gap-2 bg-[#1a1a1a] text-white px-7 py-3.5 rounded-full font-medium text-base hover:bg-[#333] transition-colors"
-          >
-            Get started <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+    <section className="px-4 sm:px-8 pt-12 md:pt-17">
+      <div className="text-center">
+        <h1 className="text-[clamp(2rem,6.15vw,4.875rem)] tracking-[-.065em] font-semibold leading-[1.05] text-balance">
+          You build great products.<br />
+          <span className="text-(--violet)">Make them look great.</span>
+        </h1>
+        <p className="mt-5 mx-auto max-w-[39rem] text-base md:text-lg leading-relaxed text-(--secondary) text-balance">
+          Transform screenshots, screen recordings and code snippets into stunning product visuals, directly in your browser.
+        </p>
+        <div className="mt-7 flex flex-wrap justify-center gap-3 text-[15px] font-medium">
+          <Link href="/editor" className="inline-flex items-center gap-3 bg-(--violet) hover:bg-[#5336ca] text-white px-5 py-3 rounded-lg shadow-sm">
+            Start creating for free <ArrowRight size={17} />
           </Link>
-        </motion.div>
+          <Link href={sample} className="inline-flex items-center gap-2 bg-white hover:bg-[#f4f4fa] border border-black/15 px-5 py-3 rounded-lg shadow-xs">
+            <MousePointer2 size={17} /> Try an interactive demo
+          </Link>
+        </div>
+        <p className="flex flex-wrap justify-center items-center gap-x-4 gap-y-2 text-(--secondary) text-xs sm:text-[13px] mt-5">
+          <span className="inline-flex items-center gap-1.5"><ShieldCheck size={15} /> Local processing</span>
+          <span className="inline-flex items-center gap-1.5"><Check size={15} /> No signup</span>
+          <span className="inline-flex items-center gap-1.5"><Check size={15} /> No watermark</span>
+        </p>
       </div>
 
-      {/* Product Preview */}
-      <motion.div
-        initial={{ opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.9, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="max-w-4xl w-full mx-auto px-6 mt-16"
-      >
-        <div className="bg-white rounded-2xl border border-[#e5e0d8] shadow-[0_2px_40px_rgba(0,0,0,0.06)] overflow-hidden">
-          {/* Mac-style titlebar */}
-          <div className="px-5 py-3.5 flex items-center gap-2 border-b border-[#f0ece6]">
-            <div className="w-3 h-3 rounded-full bg-[#ff5f56]" />
-            <div className="w-3 h-3 rounded-full bg-[#ffbd2e]" />
-            <div className="w-3 h-3 rounded-full bg-[#27c93f]" />
+      <figure id="demo" className={styles.demo}>
+        <figcaption className="flex items-center justify-between gap-2 px-2.5 py-3 sm:px-5">
+          <div role="group" aria-label="Compare styling" className="flex p-1 rounded-lg bg-[#f0f0f5] text-xs sm:text-sm font-medium">
+            {["Before", "After"].map(label => (
+              <button
+                key={label}
+                aria-pressed={styled === (label === "After")}
+                onClick={() => setStyled(label === "After")}
+                className="cursor-pointer rounded-md px-2.5 sm:px-4 py-1.5 text-(--secondary) aria-pressed:bg-white aria-pressed:text-[#191923] aria-pressed:shadow-sm"
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          {/* Dashboard mockup */}
-          <div className="p-6 md:p-8">
-            <div className="flex items-center gap-2 mb-6 text-[#1a1a1a]/60 text-sm font-medium">
-              <div className="w-5 h-5 rounded bg-[#1a1a1a] flex items-center justify-center">
-                <span className="text-white text-[10px] font-bold">S</span>
-              </div>
-              <span className="text-[#1a1a1a] font-semibold">ScreenToClean</span>
-              <span className="text-[#1a1a1a]/30">/</span>
-              <span>Editor</span>
-            </div>
-            {/* Stats row */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-              {[
-                { label: 'Screenshots styled', value: '2,847', sub: '1,203 this month' },
-                { label: 'Avg. time', value: '4.2s', sub: 'Per screenshot' },
-                { label: 'Formats', value: 'PNG · JPG · WebP', sub: 'MP4 · MOV · WebM' },
-                { label: 'Privacy', value: '100%', sub: 'Client-side only' },
-              ].map((stat, i) => (
-                <div key={i} className="border border-[#ebe7e0] rounded-xl p-4">
-                  <div className="text-xs text-[#1a1a1a]/40 mb-1.5">{stat.label}</div>
-                  <div className="text-xl font-bold text-[#1a1a1a] mb-0.5">{stat.value}</div>
-                  <div className="text-xs text-[#1a1a1a]/35">{stat.sub}</div>
-                </div>
-              ))}
-            </div>
-            {/* Progress bars */}
-            <div className="border border-[#ebe7e0] rounded-xl p-4">
-              <div className="text-sm font-semibold text-[#1a1a1a] mb-3">Feature usage</div>
-              {[
-                { name: 'Gradients', pct: 72, color: 'bg-[#1a1a1a]' },
-                { name: 'Browser frames', pct: 58, color: 'bg-[#1a1a1a]/70' },
-                { name: 'Auto zoom', pct: 34, color: 'bg-[#1a1a1a]/40' },
-              ].map((bar, i) => (
-                <div key={i} className="mb-2.5 last:mb-0">
-                  <div className="flex justify-between text-xs text-[#1a1a1a]/50 mb-1">
-                    <span>{bar.name}</span>
-                    <span>{bar.pct}%</span>
-                  </div>
-                  <div className="h-2 bg-[#f0ece6] rounded-full overflow-hidden">
-                    <motion.div
-                      className={`h-full rounded-full ${bar.color}`}
-                      initial={{ width: 0 }}
-                      animate={{ width: `${bar.pct}%` }}
-                      transition={{ duration: 1.2, delay: 0.6 + i * 0.15, ease: [0.22, 1, 0.36, 1] }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
+          <div role="group" aria-label="Background" className="flex items-center gap-1.5 sm:gap-3">
+            <span className="hidden sm:block text-sm font-medium text-(--secondary)">Background</span>
+            {swatches.map(item => (
+              <button
+                key={item.id}
+                aria-label={item.name}
+                title={item.name}
+                aria-pressed={styled && item.id === background.id}
+                style={{background: item.value}}
+                className="size-6 sm:size-7 cursor-pointer rounded-full aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-[#191923] focus-visible:ring-5 focus-visible:ring-blue-300"
+                onClick={() => {
+                  setBackground(item);
+                  setStyled(true);
+                }}
+              />
+            ))}
+          </div>
+          <Link href={sample} className="hidden md:flex items-center gap-1.5 text-(--violet) font-medium text-sm hover:underline">
+            Edit sample <ArrowRight size={16} />
+          </Link>
+        </figcaption>
+        <div className={styles.stage} style={{background: styled ? background.value : "#f3f3f6"}}>
+          <div className={styled ? styles.frame : styles.original}>
+            {styled && <div className={styles.titlebar} />}
+            <Image unoptimized loading="eager" src="/sample.svg" width={1440} height={740} alt="Sample screenshot of a code editor and a mountain poster preview" />
           </div>
         </div>
-      </motion.div>
+      </figure>
     </section>
   );
 }

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="740" viewBox="0 0 1440 740" font-family="Arial, Helvetica, sans-serif">
+  <title>Vista playground with the code and a live preview of a mountain poster</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#4c47b4"/><stop offset=".27" stop-color="#be85e3"/><stop offset=".55" stop-color="#ffadb2"/><stop offset=".74" stop-color="#ffdd8e"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2=".5" y2="1">
+      <stop stop-color="#ee7f99"/><stop offset=".62" stop-color="#9d5697"/><stop offset="1" stop-color="#59337a"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fffde6"/><stop offset="1" stop-color="#ffda91"/>
+    </linearGradient>
+    <clipPath id="poster"><rect x="756" y="122" width="646" height="580" rx="14"/></clipPath>
+  </defs>
+  <path fill="#15151e" d="M0 0h1440v740H0z"/>
+  <path fill="#1e1e2b" d="M0 0h1440v84H0zM720 84h720v656H720z"/>
+  <path stroke="#383846" stroke-width="2" d="M0 84h1440M720 84v656"/>
+  <path fill="#a593ff" d="M36 56l18-31 9 15-9 16zm23 0 14-24 14 24z"/>
+  <g font-size="24" fill="#fdfbff" font-weight="bold">
+    <text x="99" y="51">Vista</text>
+    <text x="198" y="51" fill="#828192">/</text>
+    <text x="236" y="51" fill="#d8d6e2" font-weight="normal">Postcard.tsx</text>
+    <circle cx="1216" cy="42" r="7" fill="#7ee0ac"/>
+    <text x="1238" y="50" font-size="22" font-weight="normal" fill="#d8d6e2">Live preview</text>
+  </g>
+  <g font-family="Menlo, Consolas, monospace" font-size="25" fill="#e8e7ef" xml:space="preserve">
+    <text text-anchor="end" fill="#838194" x="65" y="157"><tspan>1</tspan><tspan x="65" dy="46">2</tspan><tspan x="65" dy="46">3</tspan><tspan x="65" dy="46">4</tspan><tspan x="65" dy="46">5</tspan><tspan x="65" dy="46">6</tspan><tspan x="65" dy="46">7</tspan><tspan x="65" dy="46">8</tspan><tspan x="65" dy="46">9</tspan><tspan x="65" dy="46">10</tspan><tspan x="65" dy="46">11</tspan><tspan x="65" dy="46">12</tspan></text>
+    <text x="110" y="157"><tspan fill="#ea9cd7">import</tspan> { Scene } <tspan fill="#ea9cd7">from</tspan> <tspan fill="#a7e3c7">'vista'</tspan></text>
+    <text x="110" y="249"><tspan fill="#ea9cd7">export function</tspan> <tspan fill="#b9a6ff">Postcard</tspan>() {</text>
+    <text x="140" y="295" fill="#ea9cd7">return <tspan fill="#e8e7ef">(</tspan></text>
+    <text x="170" y="341">&lt;<tspan fill="#8ad6ff">Scene</tspan></text>
+    <g fill="#ffca92">
+      <text x="200" y="387">title<tspan fill="#e8e7ef">=</tspan><tspan fill="#a7e3c7">"Alpenglow"</tspan></text>
+      <text x="200" y="433">location<tspan fill="#e8e7ef">=</tspan><tspan fill="#a7e3c7">"Dolomites"</tspan></text>
+      <text x="200" y="479">time<tspan fill="#e8e7ef">=</tspan><tspan fill="#a7e3c7">"dusk"</tspan></text>
+      <text x="200" y="525">showSun</text>
+    </g>
+    <text x="170" y="571">/&gt;</text>
+    <text x="140" y="617">)</text>
+    <text x="110" y="663">}</text>
+  </g>
+  <g clip-path="url(#poster)">
+    <path fill="url(#sky)" d="M756 122h646v580H756z"/>
+    <circle cx="1090" cy="392" r="132" fill="url(#sun)"/>
+    <g fill="#fff" opacity=".8"><circle cx="870" cy="188" r="2"/><circle cx="990" cy="249" r="2"/><circle cx="1239" cy="251" r="2"/><circle cx="1119" cy="195" r="2"/><circle cx="1272" cy="302" r="2"/><path d="M1270 183l3 14 14 3-14 3-3 14-3-14-14-3 14-3z"/></g>
+    <path fill="url(#ridge)" d="M756 350l63 22 32 40 19 2 15 23 87 40 62-40 18 2 45-36 16 5 52-53 24 31 22-3 32-50 38 42 11-7 24 28 86 21v285H756z"/>
+    <path fill="#783f86" d="M1243 333l-12 54-34 40 21-8-53 66 87-52 104-21-42-14-22-30-12 7zM1165 355l-34 68-71 54 94-41 38-49z"/>
+    <path fill="#532e75" d="M756 312l54 78 30 8 59 69 97 31 33 33 71 26 143-20 159-77v242H756z"/>
+    <path fill="#382761" d="M1402 372l-55 44-27 11-43 46-29 11-24 25-93 31-61 41-114 27-200-45v139h646z"/>
+    <path fill="#231b45" d="M756 426l58 46 24 7 38 47 37 10 69 53 78 28 91 10 251-55v130H756z"/>
+    <path fill="#15132f" d="M1402 506q-97 23-160 79t-242 96l-244-77v98h646z"/>
+    <text x="794" y="587" font-size="18" fill="#ffddbc" letter-spacing="5">DOLOMITES</text>
+    <text x="788" y="658" font-family="Georgia, serif" font-size="80" font-style="italic" fill="#fff9ef">Alpenglow</text>
+  </g>
+</svg>

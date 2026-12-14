@@ -1,0 +1,18 @@
+ts	phase	decision	why	evidence	result
+2026-12-14	audit	Keep Zustand, DOM preview and canvas export	Existing handlers and tests cover media and mockups	src/store/useEditorStore.ts and tests/editor.spec.ts	Extend the current workspace
+2026-12-14	baseline	Build before Playwright	No production build available	/tmp/stc-baseline-new	Baseline inconclusive
+2026-12-14	plan	Verify landing, editor and export together before tools	These share sample data and preview geometry	tests/	Require build, lint, types and Chrome
+2026-12-14	build	Use the Next Webpack production builder	Turbopack failed to bind its CSS worker port	/tmp/stc-b2 and /tmp/stc-build	Production build passed
+2026-12-14	shell	Match labels to visible text and size Auto to media	Axe flagged controls and mobile screenshots showed excess padding	tests/accessibility.spec.ts and tests/visual-check.spec.ts	All 16 Chrome checks passed
+2026-12-14	markup	Render masks in source coordinates before composition	A device can repeat the source image	src/components/editor/CanvasArea.tsx	Verify decoded pixels
+2026-12-14	annotations	Test the actual PNG	A preview could hide unmasked pixels	tests/markup.spec.ts	Opaque and unchanged samples passed
+2026-12-14	OCR	Serve the English model and worker from the app	Keep screenshots out of cloud services	scripts/prepare-ocr.mjs and tests/markup.spec.ts	Chrome applied the email mask without an external request
+2026-12-14	projects	Require an initial local save before autosave	Editing requires retaining the original even under a mask	src/components/editor/Library.tsx	Verify reload and explicit deletion
+2026-12-14	timeline	Use distinct React keys for the viewport and timeline	Duplicate keys multiplied media elements	tests/video.spec.ts	Chrome passed both video workflows after the fix
+2026-12-14	compatibility	Separate original bytes from project settings	WebKit could not store the sample blob and autosave rewrote the source	tests/library.spec.ts	Retest in WebKit
+2026-12-14	compatibility	Probe WebP and explicitly focus mobile controls	WebKit lacked WebP encoding and skipped a keyboard target	tests/export.spec.ts and tests/editor.spec.ts	WebKit passed 18 non-video checks including storage
+2026-12-14	compatibility	Mark Firefox unverified	All three installed engines exited before navigation	/tmp/stc-firefox.cjs	Failed to find the temporary profile
+2026-12-14	audio	Test shared audio with an oscillator	System permission prompts require user interaction	tests/capture.spec.ts	Decoded nonzero samples from Chrome download
+2026-12-14	verification	Run the default production builder again	Verify that the earlier worker port failure was environmental	/tmp/stc-default-build	Turbopack build passed
+2026-12-14	verification	Install the denial fixture on navigator itself	WebKit discarded a method override on mediaDevices	tests/capture.spec.ts	Chrome and WebKit show the permission message
+2026-12-14	verification	Check the integrated production build	Verify exported media, OCR, storage and keyboard behavior	/tmp/stc-final-tests and /tmp/stc-final-wk	23 Chrome checks and 20 WebKit checks passed. WebKit excluded video workflows.

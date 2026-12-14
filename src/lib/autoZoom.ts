@@ -1,20 +1,20 @@
 /**
  * Auto-Zoom Engine for ScreenToClean.
- * 
+ *
  * Detects motion/activity regions in video frames by comparing
  * consecutive frames, then generates smooth zoom keyframes
  * that follow the action.
- * 
+ *
  * Two modes:
  * 1. Motion-detection based (for uploaded videos)
  * 2. Cursor-keyframe based (for in-app screen recordings)
  */
 
 export interface ZoomKeyframe {
-  time: number;      // seconds
-  centerX: number;   // 0-1 normalized
-  centerY: number;   // 0-1 normalized
-  scale: number;     // 1.0 = no zoom, 2.0 = 2x zoom
+  time: number; // seconds
+  centerX: number; // 0-1 normalized
+  centerY: number; // 0-1 normalized
+  scale: number; // 1.0 = no zoom, 2.0 = 2x zoom
 }
 
 interface MotionRegion {
@@ -33,16 +33,17 @@ interface MotionRegion {
 export async function generateMotionZoomKeyframes(
   videoElement: HTMLVideoElement,
   options: {
+    signal?: AbortSignal;
     sampleIntervalMs?: number;
     zoomLevel?: number;
     smoothing?: number;
     onProgress?: (progress: number) => void;
-  } = {}
+  } = {},
 ): Promise<ZoomKeyframe[]> {
   const {
     sampleIntervalMs = 300,
     zoomLevel = 1.2,
-    smoothing = 0.90, // Higher = smoother cursor following
+    smoothing = 0.9, // Higher = smoother cursor following
   } = options;
 
   const duration = videoElement.duration;
@@ -56,10 +57,10 @@ export async function generateMotionZoomKeyframes(
   const aw = Math.round(w * analysisScale);
   const ah = Math.round(h * analysisScale);
 
-  const canvas = document.createElement('canvas');
+  const canvas = document.createElement("canvas");
   canvas.width = aw;
   canvas.height = ah;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return [];
 
   const keyframes: ZoomKeyframe[] = [];
@@ -77,7 +78,8 @@ export async function generateMotionZoomKeyframes(
 
   for (let t = 0; t < duration; t += sampleIntervalMs / 1000) {
     // Seek to time
-    await seekTo(videoElement, t);
+    options.signal?.throwIfAborted();
+    await seekTo(videoElement, t, options.signal);
 
     // Draw current frame
     ctx.drawImage(videoElement, 0, 0, aw, ah);
@@ -104,14 +106,11 @@ export async function generateMotionZoomKeyframes(
 
         // Scale zoom based on region size (smaller region = slightly more zoom)
         const regionArea = (region.w * region.h) / (aw * ah);
-        const adaptiveZoom = regionArea < 0.1
-          ? zoomLevel
-          : regionArea < 0.3
-            ? 1.0 + (zoomLevel - 1.0) * 0.5
-            : 1.0;
+        const adaptiveZoom =
+          regionArea < 0.1 ? zoomLevel : regionArea < 0.3 ? 1.0 + (zoomLevel - 1.0) * 0.5 : 1.0;
 
         // Cap maximum zoom to keep margins visible
-        const clampedZoom = Math.min(adaptiveZoom, 1.10);
+        const clampedZoom = Math.min(adaptiveZoom, 1.1);
 
         currentZoomTarget = { cx, cy, scale: Math.max(1, clampedZoom) };
         idleTime = 0;
@@ -150,7 +149,7 @@ export function generateCursorZoomKeyframes(
     zoomLevel?: number;
     smoothing?: number;
     sampleIntervalMs?: number;
-  } = {}
+  } = {},
 ): ZoomKeyframe[] {
   const { zoomLevel = 1.2, smoothing = 0.85, sampleIntervalMs = 500 } = options;
 
@@ -166,7 +165,7 @@ export function generateCursorZoomKeyframes(
         time: point.time,
         centerX: Math.max(0.1, Math.min(0.9, point.x)),
         centerY: Math.max(0.1, Math.min(0.9, point.y)),
-        scale: Math.min(zoomLevel, 1.10),
+        scale: Math.min(zoomLevel, 1.1),
       });
       lastSampleTime = point.time;
     }
@@ -181,26 +180,23 @@ export function generateCursorZoomKeyframes(
  */
 export function interpolateZoom(
   keyframes: ZoomKeyframe[],
-  time: number
+  time: number,
 ): { centerX: number; centerY: number; scale: number } {
   if (keyframes.length === 0) {
     return { centerX: 0.5, centerY: 0.5, scale: 1 };
   }
 
-  // Find surrounding keyframes
-  let before = keyframes[0];
-  let after = keyframes[keyframes.length - 1];
-
-  for (let i = 0; i < keyframes.length - 1; i++) {
-    if (keyframes[i].time <= time && keyframes[i + 1].time >= time) {
-      before = keyframes[i];
-      after = keyframes[i + 1];
-      break;
-    }
+  let left = 0;
+  let right = keyframes.length - 1;
+  if (time <= keyframes[left].time) return keyframes[left];
+  if (time >= keyframes[right].time) return keyframes[right];
+  while (right - left > 1) {
+    const mid = (left + right) >>> 1;
+    if (keyframes[mid].time <= time) left = mid;
+    else right = mid;
   }
-
-  if (time <= before.time) return before;
-  if (time >= after.time) return after;
+  const before = keyframes[left];
+  const after = keyframes[right];
 
   // Smooth interpolation using sine ease-in-out for organic breathing feel
   const t = (time - before.time) / (after.time - before.time);
@@ -217,7 +213,7 @@ export function interpolateZoom(
  * Convert zoom state to a CSS transform string for the video element.
  */
 export function zoomToTransform(zoom: { centerX: number; centerY: number; scale: number }): string {
-  if (zoom.scale <= 1.01) return 'none';
+  if (zoom.scale <= 1.01) return "none";
 
   // Calculate translation to center the zoom on the focal point
   const tx = -(zoom.centerX - 0.5) * 100 * (zoom.scale - 1);
@@ -228,17 +224,30 @@ export function zoomToTransform(zoom: { centerX: number; centerY: number; scale:
 
 // ── Internal helpers ──────────────────────────────
 
-function seekTo(video: HTMLVideoElement, time: number): Promise<void> {
-  return new Promise((resolve) => {
-    if (Math.abs(video.currentTime - time) < 0.05) {
-      resolve();
-      return;
+function seekTo(video: HTMLVideoElement, time: number, signal?: AbortSignal): Promise<void> {
+  if (Math.abs(video.currentTime - time) < 0.05) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const events = new AbortController();
+    const options = { signal: events.signal };
+    const timer = setTimeout(fail, 5000);
+    function cleanup() {
+      clearTimeout(timer);
+      events.abort();
     }
-    const handler = () => {
-      video.removeEventListener('seeked', handler);
-      resolve();
-    };
-    video.addEventListener('seeked', handler);
+    function fail() {
+      cleanup();
+      reject(new Error("Motion analysis interrupted"));
+    }
+    video.addEventListener(
+      "seeked",
+      () => {
+        cleanup();
+        resolve();
+      },
+      options,
+    );
+    video.addEventListener("error", fail, options);
+    signal?.addEventListener("abort", fail, options);
     video.currentTime = time;
   });
 }
@@ -253,7 +262,7 @@ function detectMotionRegion(
   prev: Uint8ClampedArray,
   curr: Uint8ClampedArray,
   w: number,
-  h: number
+  h: number,
 ): MotionRegion | null {
   const GRID_COLS = 8;
   const GRID_ROWS = 8;

@@ -1,0 +1,58 @@
+.demo {
+  margin: clamp(2rem, 3.5vw, 3rem) auto 0;
+  max-width: 62rem;
+  overflow: hidden;
+  border: 1px solid #dedee6;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 20px 55px -20px #24204430, 0 3px 12px #24204408;
+  scroll-margin-top: 1.5rem;
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+}
+
+.frame {
+  width: 76%;
+  overflow: hidden;
+  border-radius: 1.6cqw;
+  box-shadow: 0 2cqw 3cqw #0007;
+}
+
+.titlebar {
+  height: 3.2cqw;
+  display: flex;
+  align-items: center;
+  padding-left: 1.5cqw;
+  background: #2d2d2d;
+}
+
+.titlebar::before {
+  content: "";
+  width: 1.2cqw;
+  height: 1.2cqw;
+  background: #ff5f56;
+  box-shadow: 1.9cqw 0 #ffbd2e, 3.8cqw 0 #27c93f;
+  border-radius: 50%;
+}
+
+.original {
+  width: 100%;
+}
+
+@media (max-width: 24rem) {
+  .demo figcaption {
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+@media (scripting: none) {
+  .demo figcaption {
+    display: none;
+  }
+}

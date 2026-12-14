@@ -1,20 +1,17 @@
-"use client";
+import Workspace from "@/components/editor/Workspace";
 
-import { useEditorStore } from "@/store/useEditorStore";
-import LeftSidebar from "@/components/editor/LeftSidebar";
-import RightSidebar from "@/components/editor/RightSidebar";
-import CanvasArea from "@/components/editor/CanvasArea";
-import Topbar from "@/components/editor/Topbar";
+export const metadata = {
+  title: "Screenshot and video editor | ScreenToClean",
+  description:
+    "Style a screenshot or screen recording with frames, backgrounds and shadows, then export it directly from your browser.",
+  alternates: { canonical: "/editor" },
+};
 
 export default function EditorPage() {
   return (
-    <div className="h-screen w-full bg-black text-white flex flex-col overflow-hidden">
-      <Topbar />
-      <div className="flex-1 flex overflow-hidden">
-        <LeftSidebar />
-        <CanvasArea />
-        <RightSidebar />
-      </div>
-    </div>
+    <main className="h-dvh w-full bg-black text-white flex flex-col overflow-hidden">
+      <h1 className="sr-only">Screenshot and video editor</h1>
+      <Workspace />
+    </main>
   );
 }

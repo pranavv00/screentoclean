@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import { Analytics } from "@vercel/analytics/next";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -9,8 +8,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "ScreenToClean | The Presentation Enhancer",
-  description: "Make ugly screenshots look cinematic and professional in under 5 seconds.",
+  metadataBase: new URL("https://screentoclean.vercel.app"),
+  title: "ScreenToClean | The visual toolkit for people who build",
+  description: "Style screenshots and screen recordings with backgrounds, frames and device mockups directly in your browser.",
 };
 
 export default function RootLayout({
@@ -25,7 +25,6 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col selection:bg-[#1a1a1a] selection:text-white">
         {children}
-        <Analytics />
       </body>
     </html>
   );

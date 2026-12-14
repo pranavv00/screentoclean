@@ -1,237 +1,282 @@
 "use client";
 
+import Library from "./Library";
 import Link from "next/link";
-import { ArrowLeft, Download, Copy, Loader2, ChevronDown, Film } from "lucide-react";
-import { useEditorStore, ExportFormat } from "@/store/useEditorStore";
-import { useState } from "react";
-import { exportVideoAsWebm, exportImageAsDataUrl } from "@/lib/videoExport";
+import { ChevronDown, Copy, Download, Scan, Loader2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useEditorStore, type ExportFormat } from "@/store/useEditorStore";
 
-export default function Topbar() {
+const untitled = "Untitled project";
+
+function download(blob: Blob, name: string) {
+  const extension = blob.type.split("/")[1];
+  const link = document.createElement("a");
+  link.download = (name.trim().replace(/[\\/:*?"<>|]/g, "-") || untitled) + "." + extension;
+  link.href = URL.createObjectURL(blob);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
+}
+
+export default function Topbar({ tools, image }: { tools: React.ReactNode; image: string | null }) {
   const {
-    image, isVideo, exportFormat, setExportFormat,
-    isRecording, setIsRecording, recordingProgress, setRecordingProgress,
-    padding, shadow, rounded, backgroundValue, backgroundType, browserFrame,
-    deviceMockup, animationStyle, aspectRatio,
-    autoZoomEnabled, autoZoomKeyframes
+    clip,
+    isVideo,
+    videoMuted,
+    setVideoPlaying,
+    exportFormat,
+    setExportFormat,
+    isScreenRecording,
+    setIsRecording,
+    recordingProgress,
+    setRecordingProgress,
+    shadow,
+    rounded,
+    backgroundValue,
+    backgroundType,
+    browserFrame,
+    deviceMockup,
+    aspectRatio,
+    autoZoomEnabled,
+    autoZoomKeyframes,
   } = useEditorStore();
-  const [isExporting, setIsExporting] = useState(false);
-  const [isCopying, setIsCopying] = useState(false);
-  const [showFormatDropdown, setShowFormatDropdown] = useState(false);
+  const name = useEditorStore((state) => state.name);
+  const setName = (name: string) => useEditorStore.setState({ name });
+  const [webp, setWebp] = useState(true);
+  const [scale, setScale] = useState(2);
+  const [quality, setQuality] = useState(95);
+  const [status, setStatus] = useState("");
+  const [job, setJob] = useState<"video" | "image" | "copy" | null>(null);
+  const active = useRef<AbortController | null>(null);
+  const disabled = !!job || !image || isScreenRecording;
 
-  const handleExport = async () => {
-    if (!image) return alert("Please upload an image or video first.");
+  useEffect(() => {
+    return () => active.current?.abort();
+  }, [image]);
 
-    if (isVideo) {
-      await handleVideoExport();
-      return;
-    }
+  useEffect(() => {
+    if (!status) return;
+    const timeout = setTimeout(() => setStatus(""), 6000);
+    return () => clearTimeout(timeout);
+  }, [status]);
 
-    setIsExporting(true);
+  async function runExport(copy = false) {
+    if (disabled || !image || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const { signal } = controller;
+    setStatus("");
+    setJob(copy ? "copy" : isVideo ? "video" : "image");
     try {
-      const previewNode = document.getElementById('screenshot-preview');
-      const imgEl = document.querySelector('#screenshot-preview img') as HTMLImageElement;
-
-      if (!previewNode || !imgEl) return alert("Preview element not found.");
-
-      const dataUrl = await exportImageAsDataUrl(imgEl, {
-        previewNode,
+      const preview = document.getElementById("screenshot-preview");
+      const media = preview?.querySelector("img,video");
+      const frame = media?.parentElement;
+      if (!preview || !frame || media?.getAttribute("src") !== image)
+        throw new Error("Wait for the preview to load, then try again.");
+      const options = {
+        includeAudio: !videoMuted,
+        clip,
+        width: preview.offsetWidth,
+        height: preview.offsetHeight,
+        frameWidth: frame.offsetWidth,
+        frameHeight: frame.offsetHeight,
+        padding: parseFloat(getComputedStyle(preview).paddingLeft),
         background: backgroundValue,
         backgroundType,
-        padding,
         rounded,
         shadow,
         browserFrame,
         deviceMockup,
-        animationStyle,
         aspectRatio,
-      }, exportFormat);
-
-      const link = document.createElement('a');
-      link.download = `screentoclean-export.${exportFormat}`;
-      link.href = dataUrl;
-      link.click();
-    } catch (err) {
-      console.error("Export failed:", err);
-      alert("Failed to export image.");
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
-  const handleVideoExport = async () => {
-    const videoEl = document.getElementById('video-preview') as HTMLVideoElement;
-    const previewNode = document.getElementById('screenshot-preview');
-    if (!videoEl || !previewNode) return alert("Video element not found.");
-
-    setIsRecording(true);
-    setRecordingProgress(0);
-
-    try {
-      // Pause current playback and reset
-      videoEl.pause();
-      videoEl.currentTime = 0;
-
-      const blob = await exportVideoAsWebm({
-        videoElement: videoEl,
-        previewNode: previewNode,
-        fps: 30,
-        onProgress: (p) => setRecordingProgress(p),
-        background: backgroundValue,
-        backgroundType: backgroundType,
-        padding: padding,
-        rounded: rounded,
-        shadow: shadow,
-        browserFrame: browserFrame,
-        deviceMockup: deviceMockup,
-        animationStyle: animationStyle,
-        aspectRatio: aspectRatio,
         autoZoomKeyframes: autoZoomEnabled ? autoZoomKeyframes : undefined,
-      });
-
-      // Download the blob with the appropriate extension
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      const ext = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('quicktime') ? 'mov' : 'webm';
-      link.download = `screentoclean-export.${ext}`;
-      link.href = url;
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      console.error("Video export failed:", err);
-      alert("Failed to export video. Try a shorter clip.");
-    } finally {
-      setIsRecording(false);
-      setRecordingProgress(0);
-    }
-  };
-
-  const handleCopy = async () => {
-    if (!image) return alert("Please upload an image first.");
-    if (isVideo) return alert("Video copy to clipboard is not supported. Use Export instead.");
-
-    setIsCopying(true);
-    try {
-      const node = document.getElementById('screenshot-preview');
-      const imgEl = document.querySelector('#screenshot-preview img') as HTMLImageElement;
-      if (!node || !imgEl) return alert("Preview element not found.");
-
-      const dataUrl = await exportImageAsDataUrl(imgEl, {
-        previewNode: node,
-        background: backgroundValue,
-        backgroundType,
-        padding,
-        rounded,
-        shadow,
-        browserFrame,
-        deviceMockup,
-        animationStyle,
-        aspectRatio,
-      }, 'png');
-
-      const response = await fetch(dataUrl);
-      const blob = await response.blob();
-
-      if (blob) {
-        await navigator.clipboard.write([
-          new ClipboardItem({ 'image/png': blob })
-        ]);
-        alert("Copied to clipboard!");
+      };
+      const engine = import("@/lib/videoExport");
+      if (isVideo) {
+        setVideoPlaying(false);
+        setIsRecording(true);
+        setRecordingProgress(0);
+        const { exportVideo } = await engine;
+        signal.throwIfAborted();
+        const blob = await exportVideo(image, options, signal, setRecordingProgress);
+        if (!signal.aborted) download(blob, name);
+      } else if (media instanceof HTMLImageElement) {
+        const blob = engine.then(({ exportImage }) =>
+          exportImage(media, options, copy ? "png" : exportFormat, scale, quality / 100),
+        );
+        if (copy && navigator.clipboard?.write && window.ClipboardItem) {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          setStatus("PNG copied to clipboard.");
+        } else if (copy) {
+          await blob;
+          setStatus("Clipboard access unavailable. Download a PNG instead.");
+        } else {
+          const result = await blob;
+          if (!signal.aborted) download(result, name);
+        }
       }
-    } catch (err) {
-      console.error("Copy failed:", err);
-      alert("Failed to copy image.");
+    } catch (error) {
+      if (!signal.aborted) {
+        setStatus(
+          copy
+            ? "Copy failed. Allow clipboard access or download a PNG."
+            : error instanceof Error && !(error instanceof DOMException)
+              ? error.message
+              : "Export failed. Check your media or try a smaller canvas.",
+        );
+      }
     } finally {
-      setIsCopying(false);
+      if (isVideo) setIsRecording(false);
+      active.current = null;
+      setJob(null);
     }
-  };
+  }
 
   return (
-    <div className="h-14 border-b border-white/10 bg-[#0a0a0a] px-4 flex items-center justify-between z-20 shrink-0">
-      <div className="flex items-center gap-4">
-        <Link href="/" className="p-2 hover:bg-white/10 rounded-md transition-colors group">
-          <ArrowLeft className="w-4 h-4 text-white/60 group-hover:text-white transition-colors" />
-        </Link>
-        <div className="font-medium text-sm text-white/90">Untitled Project</div>
-        {isVideo && (
-          <span className="flex items-center gap-1.5 text-[10px] font-semibold text-purple-300 bg-purple-500/15 px-2.5 py-1 rounded-full border border-purple-500/20">
-            <Film className="w-3 h-3" />
-            VIDEO
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-center gap-3">
-        {/* Recording Progress Indicator */}
-        {isRecording && (
-          <div className="flex items-center gap-3 mr-2">
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-              <span className="text-xs font-medium text-red-400">Recording</span>
-            </div>
-            <div className="w-32 h-1.5 bg-white/10 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-purple-500 to-pink-500 rounded-full transition-all duration-300 ease-out"
-                style={{ width: `${recordingProgress}%` }}
-              />
-            </div>
-            <span className="text-xs font-mono text-white/50 w-8">{recordingProgress}%</span>
-          </div>
-        )}
-
-        <button
-          onClick={handleCopy}
-          disabled={!image || isCopying || isVideo}
-          className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-white/80 hover:bg-white/10 rounded-md transition-colors disabled:opacity-50"
-          title={isVideo ? "Not available for video" : "Copy to clipboard"}
+    <div className="flex h-14 shrink-0 items-center justify-between gap-1 border-b border-panel-border bg-panel px-2 text-xs font-medium text-foreground sm:gap-3 sm:px-4">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+        <Link
+          aria-label="ScreenToClean home"
+          title="Back to ScreenToClean"
+          href="/"
+          className="flex shrink-0 items-center gap-2 rounded-md text-sm font-semibold tracking-tight"
         >
-          {isCopying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Copy className="w-3.5 h-3.5" />}
-          {isCopying ? "Copying..." : "Copy"}
-        </button>
-
-        <div className="relative flex items-center">
-          <div className="flex items-center bg-white text-black rounded-md overflow-visible shadow-[0_0_15px_rgba(255,255,255,0.3)]">
+          <span className="grid size-8 place-items-center rounded-[9px] bg-accent text-white">
+            <Scan size={21} strokeWidth={2.5} />
+          </span>
+          <span className="hidden xl:inline">ScreenToClean</span>
+        </Link>
+        <Library />
+        <input
+          aria-label="Project name"
+          title="Rename project and export file"
+          className="h-8 w-36 min-w-0 truncate rounded-md px-1.5 hover:bg-foreground/5 focus:bg-foreground/5"
+          value={name}
+          maxLength={80}
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => setName(event.target.value)}
+          onBlur={() => setName(name.trim() || untitled)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+        />
+      </div>
+      {tools}
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        {!isVideo && (
+          <button
+            onClick={() => runExport(true)}
+            disabled={disabled}
+            aria-label="Copy"
+            title="Copy PNG to clipboard"
+            className="flex h-8 items-center gap-2 rounded-md px-2 hover:bg-foreground/5 disabled:opacity-50"
+          >
+            {job === "copy" ? <Loader2 size={15} className="animate-spin" /> : <Copy size={15} />}
+            <span className="hidden sm:inline">Copy</span>
+          </button>
+        )}
+        {job === "video" ? (
+          <button
+            onClick={() => active.current?.abort()}
+            className="flex h-8 items-center gap-1 rounded-md border border-panel-border px-2"
+          >
+            <X size={14} />
+            Cancel {recordingProgress > 0 && recordingProgress + "%"}
+          </button>
+        ) : (
+          <div className="flex items-center rounded-md bg-accent text-white">
             <button
-              onClick={handleExport}
-              disabled={!image || isExporting || isRecording}
-              className="flex items-center gap-2 pl-4 pr-3 py-1.5 text-xs font-medium hover:bg-white/90 transition-colors disabled:opacity-50 rounded-l-md"
+              id="export-action"
+              onClick={() => runExport()}
+              disabled={disabled}
+              title={isVideo ? "Keep this tab visible during export." : "Download image"}
+              className="flex h-8 items-center gap-1.5 rounded-md px-2 enabled:hover:bg-black/10 disabled:opacity-60 sm:px-3"
             >
-              {(isExporting || isRecording) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-              {isRecording ? "Recording..." : isExporting ? "Exporting..." : isVideo ? "Export WebM" : "Export"}
+              {job === "image" ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <Download size={15} className="hidden sm:block" />
+              )}
+              {isVideo ? "Export video" : "Export"}
+              {isVideo && <span className="text-[10px]">{videoMuted ? "Silent" : "Audio on"}</span>}
             </button>
-
             {!isVideo && (
               <>
-                <div className="w-[1px] h-4 bg-black/20" />
-                <div className="relative">
-                  <button
-                    onClick={() => setShowFormatDropdown(!showFormatDropdown)}
-                    className="px-2 py-1.5 hover:bg-white/90 transition-colors rounded-r-md flex items-center"
-                  >
-                    <span className="text-xs font-bold uppercase mr-1">{exportFormat}</span>
-                    <ChevronDown className="w-3 h-3" />
-                  </button>
-
-                  {showFormatDropdown && (
-                    <>
-                      <div className="fixed inset-0 z-40" onClick={() => setShowFormatDropdown(false)} />
-                      <div className="absolute top-full right-0 mt-1 w-24 bg-[#111] border border-white/10 rounded-md overflow-hidden shadow-xl z-50">
-                        {(['png', 'jpeg', 'webp'] as ExportFormat[]).map(format => (
-                          <button
-                            key={format}
-                            onClick={() => { setExportFormat(format); setShowFormatDropdown(false); }}
-                            className="w-full text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/10 uppercase"
-                          >
-                            {format}
-                          </button>
-                        ))}
-                      </div>
-                    </>
+                <button
+                  onClick={() => {
+                    const probe = document.createElement("canvas");
+                    probe.width = probe.height = 1;
+                    setWebp(probe.toDataURL("image/webp").startsWith("data:image/webp"));
+                  }}
+                  popoverTarget="image-settings"
+                  aria-label={`Image settings ${exportFormat.toUpperCase()} · ${scale}×`}
+                  title="Image settings"
+                  className="flex h-8 items-center gap-1 rounded-r-md border-l border-white/30 px-2 hover:bg-black/10"
+                >
+                  <span className="hidden uppercase sm:block">
+                    {exportFormat} · {scale}×
+                  </span>
+                  <ChevronDown size={14} />
+                </button>
+                <div
+                  id="image-settings"
+                  popover="auto"
+                  className="fixed inset-auto top-14 right-2 m-0 w-60 space-y-4 rounded-xl border border-panel-border bg-panel p-4 text-foreground shadow-xl sm:right-4"
+                >
+                  <p className="text-sm font-semibold">Image settings</p>
+                  <label className="flex items-center justify-between">
+                    Image format
+                    <select
+                      className="rounded-md border border-panel-border bg-panel p-1"
+                      value={exportFormat}
+                      onChange={(event) => setExportFormat(event.target.value as ExportFormat)}
+                    >
+                      <option value="png">PNG</option>
+                      <option value="jpeg">JPEG</option>
+                      <option disabled={!webp} value="webp">
+                        {webp ? "WebP" : "WebP unavailable"}
+                      </option>
+                    </select>
+                  </label>
+                  <label className="flex items-center justify-between">
+                    Output scale
+                    <select
+                      className="rounded-md border border-panel-border bg-panel p-1"
+                      value={scale}
+                      onChange={(event) => setScale(Number(event.target.value))}
+                    >
+                      {[1, 2, 3].map((n) => (
+                        <option value={n} key={n}>
+                          {n}×
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {exportFormat !== "png" && (
+                    <label className="block">
+                      Quality · {quality}%
+                      <input
+                        type="range"
+                        min="1"
+                        max="100"
+                        className="mt-1 block w-full accent-accent"
+                        value={quality}
+                        onChange={(event) => setQuality(Number(event.target.value))}
+                      />
+                    </label>
+                  )}
+                  {exportFormat === "jpeg" && (
+                    <p className="text-muted">JPEG fills transparent areas with white.</p>
                   )}
                 </div>
               </>
             )}
           </div>
-        </div>
+        )}
+      </div>
+      <div
+        role="status"
+        className="fixed top-16 right-2 z-50 max-w-[min(90vw,22rem)] rounded-lg border border-panel-border bg-panel px-4 py-3 shadow-lg empty:hidden"
+      >
+        {status}
       </div>
     </div>
   );

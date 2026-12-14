@@ -1,33 +1,39 @@
-import { create } from 'zustand';
-import type { ZoomKeyframe } from '@/lib/autoZoom';
+import { fullClip, type Clip } from "@/lib/clip";
+import { blankMarkup, type Markup } from "@/lib/markup";
+import { create } from "zustand";
+import type { ZoomKeyframe } from "@/lib/autoZoom";
 
-export type BackgroundType = 'solid' | 'gradient' | 'mesh' | 'transparent';
-export type BrowserFrame = 'none' | 'mac' | 'windows' | 'arc' | 'minimal';
-export type AspectRatio = 'auto' | '1/1' | '16/9' | '4/3' | '9/16';
-export type ExportFormat = 'png' | 'jpeg' | 'webp';
-export type DeviceMockup = 'none' | 'iphone' | 'ipad' | 'two-iphones';
-export type AnimationStyle = 'none' | 'float' | 'slide-in' | '3d-tilt' | 'rotate';
+export type BackgroundType = "solid" | "gradient" | "mesh" | "transparent";
+export type BrowserFrame = "none" | "mac" | "windows" | "arc" | "minimal";
+export type AspectRatio = "auto" | "1/1" | "16/9" | "4/3" | "9/16";
+export type ExportFormat = "png" | "jpeg" | "webp";
+export type DeviceMockup = "none" | "iphone" | "ipad" | "two-iphones";
+export type AnimationStyle = "none" | "float" | "slide-in" | "3d-tilt" | "rotate";
 
 interface EditorState {
+  clip: Clip;
+  name: string;
+  projectId: string | null;
+  markup: Markup;
   image: string | null;
   isVideo: boolean;
   setImage: (url: string | null, isVideo?: boolean) => void;
-  
+
   padding: number;
   setPadding: (val: number) => void;
-  
+
   shadow: number;
   setShadow: (val: number) => void;
-  
+
   rounded: number;
   setRounded: (val: number) => void;
-  
+
   backgroundType: BackgroundType;
   setBackgroundType: (type: BackgroundType) => void;
-  
+
   backgroundValue: string;
   setBackgroundValue: (val: string) => void;
-  
+
   browserFrame: BrowserFrame;
   setBrowserFrame: (frame: BrowserFrame) => void;
 
@@ -87,47 +93,75 @@ interface EditorState {
     browserFrame: BrowserFrame;
     aspectRatio: AspectRatio;
     deviceMockup?: DeviceMockup;
+    activePresetId?: string;
     animationStyle?: AnimationStyle;
   }) => void;
 }
 
+const defaultGradient = "linear-gradient(135deg, #845EC2 0%, #D65DB1 50%, #FF9671 100%)";
+
 export const useEditorStore = create<EditorState>((set) => ({
+  markup: blankMarkup,
+  name: "Untitled project",
+  projectId: null,
+  clip: fullClip,
   image: null,
   isVideo: false,
-  setImage: (image, isVideo = false) => set({ 
-    image, isVideo, videoPlaying: false, 
-    autoZoomKeyframes: [], autoZoomEnabled: false,
-    animationStyle: 'none', deviceMockup: 'none', // reset mockups on new image
-    ...(isVideo ? { aspectRatio: 'auto' } : {}) // force auto ratio for videos
-  }),
-  
+  setImage: (image, isVideo = false) =>
+    set({
+      clip: fullClip,
+      projectId: null,
+      name: "Untitled project",
+      markup: blankMarkup,
+      image,
+      isVideo,
+      videoMuted: true,
+      videoLoop: true,
+      videoPlaying: isVideo,
+      activePresetId: null,
+      isAnalyzingZoom: false,
+      autoZoomKeyframes: [],
+      autoZoomEnabled: false,
+      animationStyle: "none",
+      deviceMockup: "none", // reset mockups on new image
+      ...(isVideo ? { aspectRatio: "auto" } : {}), // force auto ratio for videos
+    }),
+
   padding: 64,
   setPadding: (padding) => set({ padding, activePresetId: null }),
-  
+
   shadow: 30,
   setShadow: (shadow) => set({ shadow, activePresetId: null }),
-  
+
   rounded: 16,
   setRounded: (rounded) => set({ rounded, activePresetId: null }),
-  
-  backgroundType: 'gradient',
-  backgroundValue: 'linear-gradient(135deg, #845EC2 0%, #D65DB1 50%, #FF9671 100%)',
-  setBackgroundType: (backgroundType) => set({ backgroundType, activePresetId: null }),
-  setBackgroundValue: (backgroundValue) => set({ backgroundValue, activePresetId: null }),
-  
-  browserFrame: 'mac',
-  setBrowserFrame: (browserFrame) => set({ browserFrame, deviceMockup: 'none', activePresetId: null }),
 
-  aspectRatio: 'auto',
+  backgroundType: "gradient",
+  backgroundValue: defaultGradient,
+  setBackgroundType: (backgroundType) =>
+    set(({ backgroundValue }) => {
+      if (backgroundType === "solid" && !backgroundValue.startsWith("#")) {
+        backgroundValue = "#000000";
+      } else if (backgroundType === "gradient" && backgroundValue.startsWith("#")) {
+        backgroundValue = defaultGradient;
+      }
+      return { backgroundType, backgroundValue, activePresetId: null };
+    }),
+  setBackgroundValue: (backgroundValue) => set({ backgroundValue, activePresetId: null }),
+
+  browserFrame: "mac",
+  setBrowserFrame: (browserFrame) => set({ browserFrame, deviceMockup: "none", activePresetId: null }),
+
+  aspectRatio: "auto",
   setAspectRatio: (aspectRatio) => set({ aspectRatio, activePresetId: null }),
 
-  exportFormat: 'png',
+  exportFormat: "png",
   setExportFormat: (exportFormat) => set({ exportFormat }),
 
-  deviceMockup: 'none',
-  setDeviceMockup: (deviceMockup) => set({ deviceMockup, browserFrame: 'none', activePresetId: null }),
+  deviceMockup: "none",
+  setDeviceMockup: (deviceMockup) => set({ deviceMockup, browserFrame: "none", activePresetId: null }),
 
-  animationStyle: 'none',
+  animationStyle: "none",
   setAnimationStyle: (animationStyle) => set({ animationStyle, activePresetId: null }),
 
   // Video playback
@@ -164,9 +198,16 @@ export const useEditorStore = create<EditorState>((set) => ({
   activePresetId: null,
   setActivePresetId: (activePresetId) => set({ activePresetId }),
 
-  applyPreset: (settings) => set({
-    ...settings,
-    deviceMockup: settings.deviceMockup || 'none',
-    animationStyle: settings.animationStyle || 'none'
-  }),
+  applyPreset: (settings) =>
+    set({
+      ...settings,
+      deviceMockup: settings.deviceMockup || "none",
+      animationStyle: settings.animationStyle || "none",
+    }),
 }));
+
+useEditorStore.subscribe((next, previous) => {
+  if (previous.image?.startsWith("blob:") && next.image !== previous.image) {
+    URL.revokeObjectURL(previous.image);
+  }
+});

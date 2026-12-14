@@ -1,13 +1,13 @@
 /**
  * Browser-based screen recorder using getDisplayMedia API.
  * Records screen with cursor tracking for auto-zoom.
- * Stores recordings as blob URLs (zero server cost).
+ * Completed clips are persisted in IndexedDB where available.
  */
 
 export interface CursorKeyframe {
   time: number; // seconds from recording start
-  x: number;    // normalized 0-1 position
-  y: number;    // normalized 0-1 position
+  x: number; // normalized 0-1 position
+  y: number; // normalized 0-1 position
 }
 
 export interface ScreenRecording {
@@ -21,26 +21,11 @@ export interface ScreenRecording {
   cursorKeyframes: CursorKeyframe[];
 }
 
-// In-memory session storage for recordings
-let recordings: ScreenRecording[] = [];
-
-export function getRecordings(): ScreenRecording[] {
-  return recordings;
-}
-
-export function deleteRecording(id: string) {
-  const idx = recordings.findIndex(r => r.id === id);
-  if (idx !== -1) {
-    URL.revokeObjectURL(recordings[idx].blobUrl);
-    recordings.splice(idx, 1);
-  }
-}
-
 // ── IndexedDB persistence ─────────────────────────
 
-const DB_NAME = 'screentoclean-recordings';
+const DB_NAME = "screentoclean-recordings";
 const DB_VERSION = 1;
-const STORE_NAME = 'recordings';
+const STORE_NAME = "recordings";
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -48,7 +33,7 @@ function openDB(): Promise<IDBDatabase> {
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+        db.createObjectStore(STORE_NAME, { keyPath: "id" });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -59,7 +44,7 @@ function openDB(): Promise<IDBDatabase> {
 export async function saveRecordingToIDB(recording: ScreenRecording): Promise<void> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const tx = db.transaction(STORE_NAME, "readwrite");
     const store = tx.objectStore(STORE_NAME);
     // Store the blob directly - IndexedDB handles blobs natively
     store.put({
@@ -71,8 +56,9 @@ export async function saveRecordingToIDB(recording: ScreenRecording): Promise<vo
       timestamp: recording.timestamp,
       cursorKeyframes: recording.cursorKeyframes,
     });
+    db.close();
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
   });
 }
 
@@ -80,12 +66,13 @@ export async function loadRecordingsFromIDB(): Promise<ScreenRecording[]> {
   try {
     const db = await openDB();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
+      const tx = db.transaction(STORE_NAME, "readonly");
       const store = tx.objectStore(STORE_NAME);
       const request = store.getAll();
+      db.close();
       request.onsuccess = () => {
         const items = request.result;
-        recordings = items.map((item: Omit<ScreenRecording, 'blobUrl'>) => ({
+        const recordings = items.map((item: Omit<ScreenRecording, "blobUrl">) => ({
           ...item,
           blobUrl: URL.createObjectURL(item.blob),
         }));
@@ -99,61 +86,103 @@ export async function loadRecordingsFromIDB(): Promise<ScreenRecording[]> {
 }
 
 export async function deleteRecordingFromIDB(id: string): Promise<void> {
-  deleteRecording(id);
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const tx = db.transaction(STORE_NAME, "readwrite");
     const store = tx.objectStore(STORE_NAME);
     store.delete(id);
+    db.close();
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
   });
 }
 
 // ── Screen Recording Engine ───────────────────────
 
+export type AudioSource = "none" | "microphone" | "shared";
+
 export interface RecorderCallbacks {
+  audio: AudioSource;
+  onStorageError: () => void;
   onStart?: () => void;
   onStop?: (recording: ScreenRecording) => void;
   onError?: (error: string) => void;
   onTick?: (elapsed: number) => void;
 }
 
+let pendingCapture: AbortController | null = null;
 let activeStream: MediaStream | null = null;
 let activeRecorder: MediaRecorder | null = null;
 
 export function isRecordingActive(): boolean {
-  return activeRecorder !== null && activeRecorder.state === 'recording';
+  return activeRecorder !== null && activeRecorder.state === "recording";
 }
 
 export async function startScreenRecording(callbacks: RecorderCallbacks): Promise<void> {
+  if (activeStream || pendingCapture) return callbacks.onError?.("A recording is already active.");
+  const request = new AbortController();
+  pendingCapture = request;
+  let tickInterval: ReturnType<typeof setInterval> | undefined;
+  const cursorKeyframes: CursorKeyframe[] = [];
+  let startTime = 0;
+  const cursorTracker = (event: MouseEvent) => {
+    const time = (Date.now() - startTime) / 1000;
+    if (time - (cursorKeyframes.at(-1)?.time ?? -1) < 1 / 30) return;
+    cursorKeyframes.push({
+      time,
+      x: event.clientX / window.innerWidth,
+      y: event.clientY / window.innerHeight,
+    });
+  };
+  function cleanup() {
+    document.removeEventListener("mousemove", cursorTracker);
+    clearInterval(tickInterval);
+    if (pendingCapture === request) pendingCapture = null;
+    activeStream?.getTracks().forEach((track) => track.stop());
+    activeStream = null;
+    activeRecorder = null;
+  }
   try {
     // Request screen capture with cursor
     const stream = await navigator.mediaDevices.getDisplayMedia({
       video: {
-        cursor: 'always',
+        cursor: "always",
         frameRate: 30,
       } as MediaTrackConstraints,
-      audio: false,
+      audio: callbacks.audio === "shared",
     });
 
+    if (request.signal.aborted) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
     activeStream = stream;
-    const cursorKeyframes: CursorKeyframe[] = [];
-    const startTime = Date.now();
-
-    // Track cursor position (works when user interacts with the page)
-    const cursorTracker = (e: MouseEvent) => {
-      const elapsed = (Date.now() - startTime) / 1000;
-      cursorKeyframes.push({
-        time: elapsed,
-        x: e.clientX / window.innerWidth,
-        y: e.clientY / window.innerHeight,
+    if (callbacks.audio === "microphone") {
+      const mic = await navigator.mediaDevices.getUserMedia({
+        audio: { noiseSuppression: true, echoCancellation: true },
       });
-    };
-    document.addEventListener('mousemove', cursorTracker);
+      if (request.signal.aborted) {
+        mic.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      for (const track of mic.getAudioTracks()) stream.addTrack(track);
+    }
+    if (!stream.getVideoTracks().some((track) => track.readyState === "live")) {
+      cleanup();
+      return callbacks.onError?.("Screen sharing ended before capture started.");
+    }
+    if (callbacks.audio !== "none" && !stream.getAudioTracks().length) {
+      cleanup();
+      return callbacks.onError?.(
+        "No audio was shared. Choose a tab with audio sharing enabled, or record without sound.",
+      );
+    }
+    pendingCapture = null;
+    startTime = Date.now();
+    document.addEventListener("mousemove", cursorTracker);
 
     // Tick timer for UI countdown
-    let tickInterval: ReturnType<typeof setInterval> | null = null;
+
     if (callbacks.onTick) {
       tickInterval = setInterval(() => {
         const elapsed = (Date.now() - startTime) / 1000;
@@ -162,9 +191,9 @@ export async function startScreenRecording(callbacks: RecorderCallbacks): Promis
     }
 
     // Setup MediaRecorder
-    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-      ? 'video/webm;codecs=vp9'
-      : 'video/webm';
+    const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+      ? "video/webm;codecs=vp9"
+      : "video/webm";
 
     const recorder = new MediaRecorder(stream, {
       mimeType,
@@ -177,57 +206,57 @@ export async function startScreenRecording(callbacks: RecorderCallbacks): Promis
     };
 
     recorder.onstop = async () => {
-      // Cleanup
-      document.removeEventListener('mousemove', cursorTracker);
-      if (tickInterval) clearInterval(tickInterval);
-      stream.getTracks().forEach(t => t.stop());
-      activeStream = null;
-      activeRecorder = null;
+      const duration = (Date.now() - startTime) / 1000;
+      cleanup();
+      if (!chunks.length) return callbacks.onError?.("No frames captured. Try recording again.");
 
       const blob = new Blob(chunks, { type: mimeType });
       const blobUrl = URL.createObjectURL(blob);
 
       // Get video dimensions
-      const tempVideo = document.createElement('video');
+      const tempVideo = document.createElement("video");
       tempVideo.src = blobUrl;
-      
-      await new Promise<void>((resolve) => {
-        tempVideo.onloadedmetadata = () => resolve();
+
+      const readable = await new Promise<boolean>((resolve) => {
+        tempVideo.onerror = () => resolve(false);
+        tempVideo.onloadedmetadata = () => resolve(true);
         tempVideo.load();
       });
 
+      if (!readable) {
+        URL.revokeObjectURL(blobUrl);
+        return callbacks.onError?.("The recording could not be opened. Try a different window.");
+      }
       const recording: ScreenRecording = {
         id: `rec_${Date.now()}`,
         blobUrl,
         blob,
-        duration: tempVideo.duration,
+        duration,
         width: tempVideo.videoWidth,
         height: tempVideo.videoHeight,
         timestamp: Date.now(),
         cursorKeyframes,
       };
 
-      recordings.push(recording);
-
       // Persist to IndexedDB
       try {
         await saveRecordingToIDB(recording);
-      } catch (e) {
-        console.warn('Failed to persist recording to IndexedDB:', e);
+      } catch {
+        callbacks.onStorageError();
       }
 
       callbacks.onStop?.(recording);
     };
 
     recorder.onerror = () => {
-      document.removeEventListener('mousemove', cursorTracker);
-      if (tickInterval) clearInterval(tickInterval);
-      callbacks.onError?.('Recording failed');
+      recorder.onstop = null;
+      cleanup();
+      callbacks.onError?.("Recording failed");
     };
 
     // Handle the user clicking "Stop sharing" in the browser UI
-    stream.getVideoTracks()[0].addEventListener('ended', () => {
-      if (recorder.state === 'recording') {
+    stream.getVideoTracks()[0].addEventListener("ended", () => {
+      if (recorder.state === "recording") {
         recorder.stop();
       }
     });
@@ -235,22 +264,29 @@ export async function startScreenRecording(callbacks: RecorderCallbacks): Promis
     activeRecorder = recorder;
     recorder.start(100); // Collect data every 100ms
     callbacks.onStart?.();
-
   } catch (err: unknown) {
+    if (request.signal.aborted) return;
+    cleanup();
     if (err instanceof Error) {
-      if (err.name === 'NotAllowedError') {
-        callbacks.onError?.('Screen recording permission denied.');
+      if (err.name === "NotAllowedError") {
+        callbacks.onError?.("Recording permission denied. Check screen and audio permissions.");
       } else {
         callbacks.onError?.(`Failed to start recording: ${err.message}`);
       }
     } else {
-      callbacks.onError?.('Failed to start recording: Unknown error');
+      callbacks.onError?.("Failed to start recording: Unknown error");
     }
   }
 }
 
 export function stopScreenRecording(): void {
-  if (activeRecorder && activeRecorder.state === 'recording') {
+  if (pendingCapture) {
+    pendingCapture.abort();
+    pendingCapture = null;
+    activeStream?.getTracks().forEach((track) => track.stop());
+    activeStream = null;
+  }
+  if (activeRecorder && activeRecorder.state === "recording") {
     activeRecorder.stop();
   }
 }

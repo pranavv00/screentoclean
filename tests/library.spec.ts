@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+
+test("opt in, autosave, reopen after reload, duplicate and confirm deletion", async ({ page }) => {
+  await page.goto("/editor", { waitUntil: "networkidle" });
+  await page.getByText("Try a sample project").click();
+  const library = page.getByRole("button", { name: "Local projects", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Local projects" });
+  await library.click();
+  await dialog.getByText("Save project locally").click();
+  await expect(dialog.getByText("Untitled project")).toBeVisible();
+  await dialog.getByTitle("Close projects").click();
+  await page.getByLabel("Project name").fill("Release art");
+  await page.getByText("solid", { exact: true }).click();
+  await expect(library).toContainText("Saved locally");
+  await page.reload({ waitUntil: "networkidle" });
+  await library.click();
+  await dialog.getByText("Release art").click();
+  await expect(page.getByLabel("Project name")).toHaveValue("Release art");
+  await expect(page.locator("#screenshot-preview img")).toBeVisible();
+  await expect(page.getByText("solid", { exact: true })).toHaveAttribute("aria-pressed", "true");
+  await library.click();
+  await dialog.getByTitle("Duplicate project").click();
+  await expect(dialog.getByText("Release art copy")).toBeVisible();
+  await dialog.getByRole("searchbox").fill("copy");
+  page.once("dialog", (prompt) => prompt.dismiss());
+  await dialog.getByTitle("Delete project").click();
+  await expect(dialog.getByText("Release art copy")).toBeVisible();
+  page.once("dialog", (prompt) => prompt.accept());
+  await dialog.getByTitle("Delete project").click();
+  await expect(dialog.getByText("No matching screenshots")).toBeVisible();
+});

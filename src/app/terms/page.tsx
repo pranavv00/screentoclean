@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 export const metadata = {
+  alternates: { canonical: "/terms" },
   title: "Terms & Conditions | ScreenToClean",
   description: "Terms and conditions for using ScreenToClean.",
 };
@@ -12,7 +13,7 @@ export default function TermsPage() {
       <div className="max-w-3xl mx-auto px-6 py-24">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm text-[#1a1a1a]/40 hover:text-[#1a1a1a] transition-colors mb-10"
+          className="inline-flex items-center gap-1.5 text-sm text-[#1a1a1a]/70 hover:text-[#1a1a1a] transition-colors mb-10"
         >
           <ArrowLeft className="w-4 h-4" /> Back to home
         </Link>
@@ -20,7 +21,7 @@ export default function TermsPage() {
         <h1 className="text-4xl md:text-5xl font-bold tracking-[-0.03em] text-[#1a1a1a] mb-4">
           Terms &amp; Conditions
         </h1>
-        <p className="text-sm text-[#1a1a1a]/35 mb-12">Last updated: May 26, 2026</p>
+        <p className="text-sm text-[#1a1a1a]/70 mb-12">Last updated: December 14, 2026</p>
 
         <div className="space-y-8 text-[#1a1a1a]/70 text-[15px] leading-relaxed">
           <section>
@@ -40,7 +41,7 @@ export default function TermsPage() {
           <section>
             <h2 className="text-lg font-bold text-[#1a1a1a] mb-2">3. User Content</h2>
             <p>
-              You retain all ownership and rights to any content you upload or create using the Service. ScreenToClean does not store, transmit, or access your files. All media processing occurs locally in your web browser.
+              You retain all ownership and rights to any content you upload or create using the Service. Recordings and saved projects can remain in this browser until you remove them. All media processing occurs locally in your web browser.
             </p>
           </section>
 
@@ -58,7 +59,7 @@ export default function TermsPage() {
           <section>
             <h2 className="text-lg font-bold text-[#1a1a1a] mb-2">5. Intellectual Property</h2>
             <p>
-              The Service, including its source code, design, and branding, is the property of the ScreenToClean team and is licensed under the terms specified in the project&apos;s{" "}
+              For questions about reuse of the source code, design, or branding, contact the maintainers through the{" "}
               <a
                 href="https://github.com/pranavv00/screentoclean"
                 target="_blank"
