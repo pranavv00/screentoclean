@@ -256,3 +256,30 @@
     min-height: 36px;
   }
 }
+.transforms {
+  margin-top: 12px;
+}
+.transforms summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px 0;
+}
+.transforms label {
+  display: block;
+  margin-top: 8px;
+}
+.transforms output {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.transforms p,
+.transforms .pairs,
+.transforms form > button {
+  margin-top: 8px;
+}
+.transforms input[type="number"] {
+  display: block;
+  width: 100%;
+  height: 32px;
+  margin-top: 4px;
+}

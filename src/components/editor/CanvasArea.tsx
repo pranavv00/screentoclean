@@ -186,7 +186,8 @@ export default function CanvasArea({
     backgroundType === "transparent"
       ? { background: "repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px" }
       : { background: backgroundValue };
-  const ratio = aspectRatio === "auto" ? (deviceMockup === "none" ? null : "16/9") : aspectRatio;
+  const ratio =
+    aspectRatio === "auto" ? (deviceMockup === "none" ? null : "16/9") : aspectRatio.replace("custom:", "");
   const header = browserFrame === "arc" ? 40 : browserFrame === "none" ? 0 : 32;
   const pad = image ? `min(${padding}px, 18cqw, 18cqh)` : "0px";
   const mediaRatio = source.width / source.height;

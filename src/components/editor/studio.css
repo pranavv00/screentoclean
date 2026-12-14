@@ -296,3 +296,14 @@
 .clip-timeline button:disabled {
   opacity: 0.5;
 }
+.markup-board canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+.markup aside fieldset input[type="number"] { width: 100%; max-width: 82px; }
+.markup aside section > div > button {background: var(--surface)}
+.markup aside section > div > button:hover:enabled {background: var(--panel-border)}
+.markup aside > * {flex-shrink: 0}
+@media (max-width: 700px) {
+ .markup > div:first-child { gap:2px; }
+ .markup > div:first-child button { padding: 7px 6px; }
+}
+.markup .layer-actions {display:grid; grid-template-columns: repeat(7,minmax(0,1fr));gap: 2px;}
+.markup .layer-actions button {padding:5px;display:grid;place-items:center}

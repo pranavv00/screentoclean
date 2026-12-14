@@ -1,5 +1,6 @@
 "use client";
 
+import { outputSize } from "@/lib/imageAdjustments";
 import Library from "./Library";
 import Link from "next/link";
 import { ChevronDown, Copy, Download, Scan, Loader2, X } from "lucide-react";
@@ -43,6 +44,8 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
   const setName = (name: string) => useEditorStore.setState({ name });
   const [webp, setWebp] = useState(true);
   const [scale, setScale] = useState(2);
+  const custom = outputSize(aspectRatio);
+  const dimensions = custom ? `${custom.width}×${custom.height}` : `${scale}×`;
   const [quality, setQuality] = useState(95);
   const [status, setStatus] = useState("");
   const [job, setJob] = useState<"video" | "image" | "copy" | null>(null);
@@ -207,12 +210,12 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
                     setWebp(probe.toDataURL("image/webp").startsWith("data:image/webp"));
                   }}
                   popoverTarget="image-settings"
-                  aria-label={`Image settings ${exportFormat.toUpperCase()} · ${scale}×`}
+                  aria-label={`Image settings ${exportFormat.toUpperCase()} · ${dimensions}`}
                   title="Image settings"
                   className="flex h-8 items-center gap-1 rounded-r-md border-l border-white/30 px-2 hover:bg-black/10"
                 >
                   <span className="hidden uppercase sm:block">
-                    {exportFormat} · {scale}×
+                    {exportFormat} · {dimensions}
                   </span>
                   <ChevronDown size={14} />
                 </button>
@@ -236,20 +239,24 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
                       </option>
                     </select>
                   </label>
-                  <label className="flex items-center justify-between">
-                    Output scale
-                    <select
-                      className="rounded-md border border-panel-border bg-panel p-1"
-                      value={scale}
-                      onChange={(event) => setScale(Number(event.target.value))}
-                    >
-                      {[1, 2, 3].map((n) => (
-                        <option value={n} key={n}>
-                          {n}×
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  {custom ? (
+                    <p>Output size · {dimensions} px</p>
+                  ) : (
+                    <label className="flex items-center justify-between">
+                      Output scale
+                      <select
+                        className="rounded-md border border-panel-border bg-panel p-1"
+                        value={scale}
+                        onChange={(event) => setScale(Number(event.target.value))}
+                      >
+                        {[1, 2, 3].map((n) => (
+                          <option value={n} key={n}>
+                            {n}×
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   {exportFormat !== "png" && (
                     <label className="block">
                       Quality · {quality}%

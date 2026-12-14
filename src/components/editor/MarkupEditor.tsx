@@ -2,12 +2,13 @@ import Scan from "./Scan";
 import type { Finding } from "@/lib/redact";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Lock, Trash2, Unlock, X } from "lucide-react";
-import { bounds, drawLayer, type Box, type Layer } from "@/lib/markup";
+import { type Layer } from "@/lib/markup";
 import { useEditorStore } from "@/store/useEditorStore";
 import type { useHistory } from "./useHistory";
 
-const tools = ["Redact", "Arrow", "Box", "Ellipse", "Highlight", "Text", "Crop"] as const;
-export type Tool = (typeof tools)[number];
+import MarkupCanvas, { measureText, tools, type Tool } from "./MarkupCanvas";
+import { arrange, toggleSelection, translate, linear } from "@/lib/selection";
+export type { Tool } from "./MarkupCanvas";
 
 export default function MarkupEditor({
   src,
@@ -21,25 +22,42 @@ export default function MarkupEditor({
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+
   const [source, setSource] = useState<HTMLImageElement>();
   const [results, setResults] = useState<Finding[]>([]);
   const [error, setError] = useState("");
   const [tool, setTool] = useState<Tool>(initial);
-  const [selected, select] = useState(-1);
+  const [selection, setSelection] = useState<number[]>([]);
+  const selected = selection.length === 1 ? selection[0] : -1;
+  function select(i: number) {
+    setSelection(i < 0 ? [] : [i]);
+  }
+  const [multi, setMulti] = useState(false);
   const [color, setColor] = useState("#ff405c");
   const [stroke, setStroke] = useState(6);
   const [text, setText] = useState("Label");
-  const [drag, setDrag] = useState<Box>();
+
   const { available, move } = history;
-  const { layers, crop } = useEditorStore((state) => state.markup);
+  const { layers, crop, adjustments } = useEditorStore((state) => state.markup);
   const layer = layers[selected];
+  const blocked = selection.some((i) => layers[i]?.locked || layers[i]?.hidden);
+  const grouped = selection.some((i) => layers[i]?.group);
+  function changeGroup(group?: string) {
+    commit(layers.map((l, i) => (selection.includes(i) ? { ...l, group } : l)));
+  }
+  function removeSelection() {
+    commit(layers.filter((_, i) => !selection.includes(i)));
+    select(-1);
+  }
 
   function commit(next: Layer[], area = crop) {
-    useEditorStore.setState({ markup: { layers: next, crop: area } });
+    useEditorStore.setState({ markup: { layers: next, crop: area, adjustments } });
   }
   function update(values: Partial<Layer>) {
-    commit(layers.map((item, index) => (index === selected ? { ...item, ...values } : item)));
+    const next = { ...layer, ...values };
+    if (next.kind === "Text" && (values.text !== undefined || values.stroke !== undefined))
+      Object.assign(next, measureText(next.text, next.stroke));
+    commit(layers.map((item, index) => (index === selected ? next : item)));
   }
   function reorder(to: number) {
     const next = layers.slice();
@@ -59,74 +77,6 @@ export default function MarkupEditor({
       .catch(() => setError("Cannot load this image."));
   }, [src]);
 
-  function create(box: Box): Layer {
-    if (tool === "Crop") throw new Error("Crop is a canvas property");
-    return {
-      ...box,
-      kind: tool,
-      color,
-      stroke,
-      text,
-      hidden: false,
-      locked: false,
-      name: tool + " " + (layers.length + 1),
-    };
-  }
-
-  useEffect(() => {
-    if (!source || !canvas.current) return;
-    const ctx = canvas.current.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, source.width, source.height);
-    ctx.drawImage(source, 0, 0);
-    for (const item of layers) drawLayer(ctx, item);
-    if (drag && tool !== "Crop") {
-      drawLayer(ctx, { ...drag, kind: tool, color, stroke, text, hidden: false, locked: false, name: "" });
-    }
-    for (const [index, item] of results.entries()) {
-      ctx.save();
-      ctx.fillStyle = item.checked ? "#ffa60066" : "#99999933";
-      ctx.fillRect(item.x, item.y, item.w, item.h);
-      ctx.strokeStyle = item.checked ? "#ff8000" : "#999";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(item.x, item.y, item.w, item.h);
-      ctx.fillStyle = "#000";
-      ctx.fillRect(item.x, item.y, 22, 22);
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 16px sans-serif";
-      ctx.fillText(String(index + 1), item.x + 3, item.y + 17);
-      ctx.restore();
-    }
-    const area = drag && tool === "Crop" ? bounds(drag) : crop;
-    if (area) {
-      ctx.fillStyle = "rgba(10,10,20,.65)";
-      ctx.beginPath();
-      ctx.rect(0, 0, source.width, source.height);
-      ctx.rect(area.x, area.y, area.w, area.h);
-      ctx.fill("evenodd");
-    }
-    if (!drag && layer && !layer.hidden) {
-      ctx.save();
-      ctx.strokeStyle = "#73baff";
-      ctx.lineWidth = Math.max(1, source.width / 600);
-      ctx.setLineDash([ctx.lineWidth * 3, ctx.lineWidth * 2]);
-      ctx.strokeRect(layer.x, layer.y, layer.w, layer.h);
-      ctx.restore();
-    }
-  }, [source, layers, drag, crop, layer, tool, color, stroke, text, results]);
-
-  function point(event: React.PointerEvent<HTMLCanvasElement>) {
-    const el = event.currentTarget;
-    const rect = el.getBoundingClientRect();
-    const x = Math.round((el.width * (event.clientX - rect.left)) / rect.width);
-    const y = Math.round((el.height * (event.clientY - rect.top)) / rect.height);
-    return { x: Math.max(0, Math.min(el.width, x)), y: Math.max(0, Math.min(el.height, y)) };
-  }
-  function region(event: React.PointerEvent<HTMLCanvasElement>, start: Box) {
-    const end = point(event);
-    return { ...start, w: end.x - start.x, h: end.y - start.y };
-  }
-
   return (
     <dialog
       className="markup"
@@ -143,9 +93,23 @@ export default function MarkupEditor({
           move(event.shiftKey);
           select(-1);
         }
-        if (layer && !layer.locked && event.key === "Delete") {
-          commit(layers.filter((item) => item !== layer));
-          select(-1);
+        if (event.key.toLowerCase() === "v" && !event.metaKey && !event.ctrlKey) setTool("Select");
+        if (!selection.length || blocked) return;
+        if (event.key === "Delete" || event.key === "Backspace") {
+          event.preventDefault();
+          removeSelection();
+        }
+        const distance = event.shiftKey ? 10 : 1;
+        const delta = {
+          x: event.key === "ArrowLeft" ? -distance : event.key === "ArrowRight" ? distance : 0,
+          y: event.key === "ArrowUp" ? -distance : event.key === "ArrowDown" ? distance : 0,
+        };
+        if (source && (delta.x || delta.y)) {
+          event.preventDefault();
+          commit(
+            translate(layers, selection, delta, crop ?? { x: 0, y: 0, w: source.width, h: source.height })
+              .layers,
+          );
         }
       }}
     >
@@ -191,36 +155,16 @@ export default function MarkupEditor({
         <div className="markup-board">
           {error ||
             (source ? (
-              <canvas
-                ref={canvas}
-                width={source.width}
-                height={source.height}
-                aria-label="Draw on screenshot"
-                onPointerDown={(event) => {
-                  if (event.button !== 0 || !event.isPrimary) return;
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  select(-1);
-                  setDrag({ ...point(event), w: 0, h: 0 });
-                }}
-                onPointerMove={(event) => {
-                  if (drag && event.isPrimary) setDrag(region(event, drag));
-                }}
-                onPointerCancel={() => setDrag(undefined)}
-                onPointerUp={(event) => {
-                  if (!drag || !event.isPrimary) return;
-                  const box = region(event, drag);
-                  setDrag(undefined);
-                  if (tool === "Text") {
-                    if (!text.trim()) return;
-                    box.w = stroke * 3 * text.length;
-                    box.h = stroke * 5;
-                  } else if (tool === "Arrow" ? Math.hypot(box.w, box.h) < 2 : !box.w || !box.h) return;
-                  if (tool === "Crop") commit(layers, bounds(box));
-                  else {
-                    commit([...layers, create(box)]);
-                    select(layers.length);
-                  }
-                }}
+              <MarkupCanvas
+                source={source}
+                layers={layers}
+                crop={crop}
+                tool={tool}
+                style={{ color, stroke, text }}
+                results={results}
+                selected={selection}
+                select={setSelection}
+                commit={commit}
               />
             ) : (
               "Opening image…"
@@ -228,42 +172,48 @@ export default function MarkupEditor({
         </div>
         <aside aria-label="Layer properties">
           <p>
-            {tool === "Text" ? "Click to place text." : "Drag over the original screenshot to draw."} Redact
-            covers pixels with opaque black. Review every mask before sharing.
+            {tool === "Select"
+              ? "Drag to move. Shift-click to select several layers. Hold Alt to bypass snapping."
+              : tool === "Text" || tool === "Step"
+                ? "Click to place."
+                : "Drag to draw. Press V to select and move layers."}
+            {tool === "Redact" && " Masks cover pixels with opaque black. Review every mask before sharing."}
           </p>
           {source && (
-            <Scan
-              source={source}
-              results={results}
-              change={setResults}
-              apply={() => {
-                const masks: Layer[] = results
-                  .filter((item) => item.checked)
-                  .map(({ x, y, w, h, kind }, i) => ({
-                    x,
-                    y,
-                    w,
-                    h,
-                    kind: "Redact",
-                    name: kind + " mask " + (i + 1),
-                    text: "",
-                    stroke: 1,
-                    color: "#000000",
-                    hidden: false,
-                    locked: false,
-                  }));
-                commit([...layers, ...masks]);
-                select(layers.length);
-                setResults([]);
-              }}
-            />
+            <div hidden={tool !== "Redact" && !results.length}>
+              <Scan
+                source={source}
+                results={results}
+                change={setResults}
+                apply={() => {
+                  const masks: Layer[] = results
+                    .filter((item) => item.checked)
+                    .map(({ x, y, w, h, kind }, i) => ({
+                      x,
+                      y,
+                      w,
+                      h,
+                      kind: "Redact",
+                      name: kind + " mask " + (i + 1),
+                      text: "",
+                      stroke: 1,
+                      color: "#000000",
+                      hidden: false,
+                      locked: false,
+                    }));
+                  commit([...layers, ...masks]);
+                  select(layers.length);
+                  setResults([]);
+                }}
+              />
+            </div>
           )}
           {crop && (
             <button onClick={() => commit(layers, null)}>
               Reset crop · {crop.w} × {crop.h}
             </button>
           )}
-          {!layer && tool !== "Crop" && tool !== "Redact" && (
+          {!selection.length && tool !== "Select" && tool !== "Crop" && tool !== "Redact" && (
             <>
               {tool === "Text" && (
                 <input aria-label="New text" value={text} onChange={(e) => setText(e.target.value)} />
@@ -278,7 +228,7 @@ export default function MarkupEditor({
                   <input
                     type="range"
                     min="1"
-                    max="30"
+                    max="60"
                     value={stroke}
                     onChange={(e) => setStroke(+e.target.value)}
                   />
@@ -286,25 +236,88 @@ export default function MarkupEditor({
               )}
             </>
           )}
-          <h2 className="font-semibold">Layers · {layers.length}</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Layers · {layers.length}</h2>
+            {layers.length > 1 && (
+              <button
+                aria-pressed={multi}
+                onClick={() => {
+                  setMulti(!multi);
+                  setTool("Select");
+                }}
+              >
+                Multi-select
+              </button>
+            )}
+          </div>
           {!layers.length && <p>New shapes appear here.</p>}
           <div className="flex flex-col-reverse gap-1">
             {layers.map((item, i) => (
               <button
                 key={i}
-                aria-pressed={i === selected}
+                aria-pressed={selection.includes(i)}
                 className="truncate text-left"
-                onClick={() => select(i)}
+                onClick={(event) => {
+                  setTool("Select");
+                  setSelection(toggleSelection(layers, selection, i, event.shiftKey || multi));
+                }}
               >
+                {item.group ? "Grouped · " : ""}
                 {item.hidden ? "Hidden · " : ""}
                 {item.locked ? "Locked · " : ""}
                 {item.name}
               </button>
             ))}
           </div>
+          {selection.length > 1 && (
+            <section className="grid gap-2">
+              <p>
+                {selection.length} selected{blocked ? " · Locked or hidden layers cannot move." : ""}
+              </p>
+              <div className="flex gap-1">
+                {grouped ? (
+                  <button onClick={() => changeGroup()}>Ungroup</button>
+                ) : (
+                  <button disabled={blocked} onClick={() => changeGroup(crypto.randomUUID())}>
+                    Group
+                  </button>
+                )}
+                <button onClick={() => select(-1)}>Deselect</button>
+                <button disabled={blocked} onClick={removeSelection}>
+                  Delete
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {(["x", "y"] as const).map((axis) =>
+                  (["start", "center", "end"] as const).map((mode, i) => (
+                    <button
+                      disabled={blocked || grouped}
+                      key={axis + mode}
+                      onClick={() => commit(arrange(layers, selection, axis, mode))}
+                    >
+                      {(axis === "x" ? ["Left", "Center", "Right"] : ["Top", "Middle", "Bottom"])[i]}
+                    </button>
+                  )),
+                )}
+              </div>
+              {selection.length >= 3 && (
+                <div className="flex">
+                  {(["x", "y"] as const).map((axis) => (
+                    <button
+                      key={axis}
+                      disabled={blocked || grouped}
+                      onClick={() => commit(arrange(layers, selection, axis, "space"))}
+                    >
+                      Space {axis === "x" ? "horizontally" : "vertically"}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
           {layer && (
             <>
-              <div className="flex flex-wrap gap-1">
+              <div className="layer-actions">
                 <button title="Deselect" onClick={() => select(-1)}>
                   <X />
                 </button>
@@ -378,7 +391,8 @@ export default function MarkupEditor({
                 )}
                 <div className="grid grid-cols-2 gap-2">
                   {(["x", "y", "w", "h"] as const).map((key) =>
-                    layer.kind === "Text" && (key === "w" || key === "h") ? null : (
+                    (layer.kind === "Text" || layer.kind === "Step") &&
+                    (key === "w" || key === "h") ? null : (
                       <label key={key}>
                         {key.toUpperCase()}
                         <input
@@ -389,7 +403,7 @@ export default function MarkupEditor({
                             if (
                               Number.isFinite(n) &&
                               Math.abs(n) <= 65535 &&
-                              (key === "x" || key === "y" || n !== 0 || layer.kind === "Arrow")
+                              (key === "x" || key === "y" || Math.round(n) !== 0 || linear(layer))
                             )
                               update({ [key]: Math.round(n) });
                           }}
@@ -398,6 +412,20 @@ export default function MarkupEditor({
                     ),
                   )}
                 </div>
+                {!linear(layer) && layer.kind !== "Redact" && (
+                  <label>
+                    Rotation
+                    <input
+                      aria-label="Rotation"
+                      type="number"
+                      value={layer.angle ?? 0}
+                      onChange={(e) => {
+                        if (Number.isFinite(e.target.valueAsNumber))
+                          update({ angle: e.target.valueAsNumber % 360 });
+                      }}
+                    />
+                  </label>
+                )}
                 {layer.kind !== "Redact" && (
                   <>
                     <label>
@@ -408,13 +436,13 @@ export default function MarkupEditor({
                         onChange={(e) => update({ color: e.target.value })}
                       />
                     </label>
-                    {layer.kind !== "Highlight" && (
+                    {layer.kind !== "Highlight" && layer.kind !== "Step" && (
                       <label>
                         Size
                         <input
                           type="range"
                           min="1"
-                          max="30"
+                          max="60"
                           value={layer.stroke}
                           onChange={(e) => update({ stroke: +e.target.value })}
                         />

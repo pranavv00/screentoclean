@@ -19,6 +19,16 @@ The npm dev and build scripts copy the English OCR model, worker and WebAssembly
 
 Use Command or Ctrl with K for commands, Z for undo and Shift+Z for redo. Escape closes panels. History resets on media replacement.
 
+### Moving and adjusting layers
+
+In **Crop, annotate & redact**, choose **Pen** for freehand strokes, **Line** for connectors or **Step** for numbered markers. Press V for Select. Drag a layer to move it, or use the arrow keys for one source pixel and Shift + arrows for ten. Alt bypasses snapping. Escape cancels a drag. Drag corners to resize, or drag an endpoint for lines and arrows. Hold Shift to preserve proportions or rotate in 15° increments. Redaction rectangles stay axis-aligned.
+
+Shift-click layers to align, distribute or group them. Grouped layers move together. Each completed gesture creates one undo step. Check the position and visibility of masks after moving layers.
+
+**Image adjustments** rotates and flips the whole cropped composition. Brightness, contrast, saturation and opacity apply before annotations, so a solid mask stays opaque. The annotation editor and OCR use the original orientation. Reset image clears only image adjustments.
+
+Under **Aspect ratio**, use **Custom canvas** to specify exact export dimensions instead of a scale multiplier. The frame may crop the screenshot to fill the chosen ratio. Check the preview before sharing. The editor accepts up to 16,384 pixels per side, 67,108,864 pixels in total and ratios from 1∶8 through 8∶1. Browser memory limits may be lower.
+
 ## Privacy and recovery
 
 The editable screenshot project retains the original pixels, including masked and cropped areas. Only the flattened export applies the masks irreversibly. The local English OCR worker flags whole lines using pattern matches. It can miss secrets or flag harmless text. The scan runs on the original screenshot. No cloud OCR service is configured.
@@ -63,7 +73,7 @@ Install the matching Playwright engines if necessary. The Chrome capture fixture
 
 ## Remaining work
 
-The [decision log](decisions.tsv) records the audit and verification sequence. Remaining priorities include direct manipulation and grouping of annotation layers, portable project backups, split and delete on the timeline, audio mixing and broader browser tests. LaunchKit, brand kits, a dedicated code renderer, captions, extension, PWA and standalone growth tools remain backlog items. No performance or export reliability target is claimed.
+The [decision log](decisions.tsv) records the audit and verification sequence. Remaining priorities include spotlight and magnifier annotations, portable project backups, split and delete on the timeline, audio mixing and broader browser tests. LaunchKit, brand kits, a dedicated code renderer, captions, extension, PWA and standalone growth tools remain backlog items. No performance or export reliability target is claimed.
 
 ## License
 

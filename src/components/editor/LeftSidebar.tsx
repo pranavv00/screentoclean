@@ -21,6 +21,7 @@ import {
 import { useEditorStore } from "@/store/useEditorStore";
 import { type AudioSource, startScreenRecording, stopScreenRecording } from "@/lib/screenRecorder";
 import { generateCursorZoomKeyframes } from "@/lib/autoZoom";
+import { CanvasSize, ImageAdjustments } from "./ImageAdjustments";
 import styles from "./Inspector.module.css";
 
 const ratios = ["auto", "16/9", "1/1", "4/3", "9/16"] as const;
@@ -257,6 +258,7 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
           <button disabled={isScreenRecording} className="w-full" onClick={edit}>
             Crop, annotate &amp; redact
           </button>
+          <ImageAdjustments />
         </section>
       )}
       {isVideo && <Playback />}
@@ -273,6 +275,7 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
             ))}
           </div>
         )}
+        {!isVideo && <CanvasSize />}
       </section>
       <section>
         <h2 className={styles.row}>

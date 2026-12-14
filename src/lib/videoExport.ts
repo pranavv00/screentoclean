@@ -1,3 +1,4 @@
+import { outputSize } from "./imageAdjustments";
 import { zoomAt, type Clip } from "./clip";
 import type { ZoomKeyframe } from "./autoZoom";
 
@@ -573,8 +574,9 @@ function drawFrame(
 
 function createSurface(opts: Composition, scale: number) {
   const canvas = document.createElement("canvas");
-  canvas.width = opts.width * scale;
-  canvas.height = opts.height * scale;
+  const size = outputSize(opts.aspectRatio);
+  canvas.width = size?.width ?? opts.width * scale;
+  canvas.height = size?.height ?? opts.height * scale;
   const ctx = canvas.getContext("2d");
   if (!ctx || !canvas.width || !canvas.height)
     throw new Error("Canvas unavailable. Try a smaller output scale.");
@@ -590,7 +592,7 @@ export async function exportImage(
 ): Promise<Blob> {
   await image.decode();
   const { canvas, ctx } = createSurface(opts, scale);
-  drawFrame(ctx, canvas, image, opts, scale, 0);
+  drawFrame(ctx, canvas, image, opts, canvas.width / opts.width, 0);
   if (format === "jpeg") {
     ctx.globalCompositeOperation = "destination-over";
     ctx.fillStyle = "#fff";

@@ -187,7 +187,7 @@ export default function Workspace() {
   );
   return (
     <div className="studio" data-theme={theme}>
-      <Topbar tools={tools} image={composition.image} />
+      <Topbar tools={tools} image={composition.pending ? null : composition.image} />
       {capturing && (
         <button
           className="bg-red-700 text-white text-xs p-2"
@@ -263,7 +263,21 @@ export default function Workspace() {
           close={() => setPalette(false)}
           commands={[
             ...(image && !video && !capturing
-              ? (["Redact", "Arrow", "Text", "Crop", "Box", "Ellipse", "Highlight"] as const).map((kind) => ({
+              ? (
+                  [
+                    "Select",
+                    "Redact",
+                    "Arrow",
+                    "Text",
+                    "Crop",
+                    "Box",
+                    "Ellipse",
+                    "Highlight",
+                    "Line",
+                    "Pen",
+                    "Step",
+                  ] as const
+                ).map((kind) => ({
                   label: kind + " screenshot",
                   run: () => setTool(kind),
                 }))
@@ -301,7 +315,7 @@ export default function Workspace() {
             { label: preview ? "Exit preview" : "Preview", run: togglePreview },
             ...(document.fullscreenEnabled ? [{ label: "Toggle fullscreen", run: fullscreen }] : []),
             ...themes.map((value) => ({ label: value + " theme", run: () => changeTheme(value) })),
-            ...(composition.image && !capturing && !exporting
+            ...(composition.image && !composition.pending && !capturing && !exporting
               ? [
                   {
                     label: "Export current format",

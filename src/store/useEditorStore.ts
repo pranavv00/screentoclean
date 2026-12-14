@@ -5,7 +5,7 @@ import type { ZoomKeyframe } from "@/lib/autoZoom";
 
 export type BackgroundType = "solid" | "gradient" | "mesh" | "transparent";
 export type BrowserFrame = "none" | "mac" | "windows" | "arc" | "minimal";
-export type AspectRatio = "auto" | "1/1" | "16/9" | "4/3" | "9/16";
+export type AspectRatio = `custom:${number}/${number}` | "auto" | "1/1" | "16/9" | "4/3" | "9/16";
 export type ExportFormat = "png" | "jpeg" | "webp";
 export type DeviceMockup = "none" | "iphone" | "ipad" | "two-iphones";
 export type AnimationStyle = "none" | "float" | "slide-in" | "3d-tilt" | "rotate";
