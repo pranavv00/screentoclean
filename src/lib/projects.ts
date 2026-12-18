@@ -16,6 +16,7 @@ export function snapshot({
   watermark,
   border,
   shadowStyle,
+  transform,
   backgroundBlur,
   frameTitle,
 }: ReturnType<typeof useEditorStore.getState>) {
@@ -35,6 +36,7 @@ export function snapshot({
     watermark,
     border,
     shadowStyle,
+    transform,
     backgroundBlur,
     frameTitle,
   };

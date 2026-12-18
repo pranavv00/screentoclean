@@ -19,7 +19,7 @@ import {
   VolumeX,
   ZoomIn,
 } from "lucide-react";
-import { useEditorStore, type WatermarkPosition } from "@/store/useEditorStore";
+import { IDENTITY_TRANSFORM, useEditorStore, type WatermarkPosition } from "@/store/useEditorStore";
 import { type AudioSource, startScreenRecording, stopScreenRecording } from "@/lib/screenRecorder";
 import { generateCursorZoomKeyframes } from "@/lib/autoZoom";
 import { CanvasSize, ImageAdjustments } from "./ImageAdjustments";
@@ -270,7 +270,14 @@ function StyleDetails() {
   const border = useEditorStore((state) => state.border);
   const shadowStyle = useEditorStore((state) => state.shadowStyle);
   const deviceMockup = useEditorStore((state) => state.deviceMockup);
-  const { setWatermark, setBorder, setShadowStyle } = useEditorStore.getState();
+  const transform = useEditorStore((state) => state.transform);
+  const { setWatermark, setBorder, setShadowStyle, setTransform } = useEditorStore.getState();
+  const placement = [
+    { key: "scale", label: "Scale", min: 0.5, max: 1.2, step: 0.01, unit: "×" },
+    { key: "rotate", label: "Rotate", min: -15, max: 15, step: 1, unit: "°" },
+    { key: "x", label: "Horizontal offset", min: -30, max: 30, step: 1, unit: "%" },
+    { key: "y", label: "Vertical offset", min: -30, max: 30, step: 1, unit: "%" },
+  ] as const;
   const mark = watermark ?? {
     text: "",
     position: "br" as const,
@@ -309,6 +316,27 @@ function StyleDetails() {
           />
         </label>
       </Disclosure>
+      {deviceMockup === "none" && (
+        <Disclosure title="Position">
+          {placement.map(({ key, label, min, max, step, unit }) => (
+            <label key={key} className="block">
+              {label} · {transform[key]}
+              {unit}
+              <input
+                type="range"
+                aria-label={label}
+                min={min}
+                max={max}
+                step={step}
+                className="block w-full"
+                value={transform[key]}
+                onChange={(event) => setTransform({ ...transform, [key]: event.currentTarget.valueAsNumber })}
+              />
+            </label>
+          ))}
+          <button onClick={() => setTransform(IDENTITY_TRANSFORM)}>Reset position</button>
+        </Disclosure>
+      )}
       {deviceMockup === "none" && (
         <Disclosure title="Border">
           <label className={styles.row}>

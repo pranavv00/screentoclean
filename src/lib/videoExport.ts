@@ -10,6 +10,7 @@ import type {
   DeviceMockup,
   ExportFormat,
   ShadowStyle,
+  CardTransform,
   Watermark,
 } from "@/store/useEditorStore";
 import { FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind } from "./composition";
@@ -33,6 +34,7 @@ interface Composition {
   watermark: Watermark | null;
   border: Border;
   shadowStyle: ShadowStyle;
+  transform: CardTransform;
   backgroundBlur: number;
   /** Decoded image for backgroundType "image". */
   backgroundImage?: HTMLImageElement;
@@ -268,6 +270,15 @@ function drawScene(
   const contentX = (cw - contentW) / 2;
   const contentY = (ch - contentH) / 2;
 
+  if (deviceMockup === "none") {
+    // Same matrix as the preview's CSS `translate rotate scale` about the card centre.
+    const { scale: k, rotate, x, y } = opts.transform;
+    ctx.translate(contentX + contentW / 2 + (x / 100) * cw, contentY + contentH / 2 + (y / 100) * ch);
+    ctx.rotate((rotate * Math.PI) / 180);
+    ctx.scale(k, k);
+    ctx.translate(-(contentX + contentW / 2), -(contentY + contentH / 2));
+  }
+
   const zoom = zoomAt(opts.clip, opts.autoZoomKeyframes, time);
   if (zoom) {
     if (zoom.scale > 1.01) {
@@ -488,9 +499,14 @@ function drawScene(
 
     const r = rounded * scale;
     if (shadow > 0) {
+      // Canvas shadows ignore the current transform; CSS box-shadow rotates and scales with the card.
+      const { scale: k, rotate } = opts.transform;
+      const angle = (rotate * Math.PI) / 180;
+      const offset = shadowStyle.offsetY * scale * k;
       ctx.shadowColor = shadowStyle.color + "80";
-      ctx.shadowBlur = shadow * scale;
-      ctx.shadowOffsetY = shadowStyle.offsetY * scale;
+      ctx.shadowBlur = shadow * scale * k;
+      ctx.shadowOffsetX = -Math.sin(angle) * offset;
+      ctx.shadowOffsetY = Math.cos(angle) * offset;
     }
     if (auto && browserFrame === "none" && mediaEl instanceof HTMLImageElement) {
       // Apply the shadow to the alpha of the rounded image.

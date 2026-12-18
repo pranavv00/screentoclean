@@ -33,6 +33,7 @@ export default function CanvasArea({
     watermark,
     border,
     shadowStyle,
+    transform,
     backgroundBlur,
     frameTitle,
     videoPlaying,
@@ -49,6 +50,17 @@ export default function CanvasArea({
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const preview = previewRef.current;
+    if (!preview) return;
+    const observer = new ResizeObserver(() =>
+      setCanvasSize({ width: preview.offsetWidth, height: preview.offsetHeight }),
+    );
+    observer.observe(preview);
+    return () => observer.disconnect();
+  }, [image]);
 
   const [error, setError] = useState("");
   const importing = useRef(0);
@@ -365,6 +377,7 @@ export default function CanvasArea({
       <Viewport key={image} image={image} compare={!isVideo} preview={preview} replace={open}>
         <div
           id="screenshot-preview"
+          ref={previewRef}
           className="relative grid place-items-center shrink-0 overflow-hidden"
           style={{
             ...bgStyle,
@@ -483,6 +496,12 @@ export default function CanvasArea({
                 overflow: "hidden",
                 maxWidth: "100%",
                 ...getDeviceStyles(),
+                ...(deviceMockup === "none" && {
+                  // Matches drawScene: offset in % of canvas, rotate and scale about the card centre.
+                  translate: `${(transform.x / 100) * canvasSize.width}px ${(transform.y / 100) * canvasSize.height}px`,
+                  rotate: `${transform.rotate}deg`,
+                  scale: `${transform.scale}`,
+                }),
               }}
             >
               {deviceMockup === "iphone" && (
