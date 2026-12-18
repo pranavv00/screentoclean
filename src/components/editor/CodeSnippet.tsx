@@ -71,11 +71,12 @@ export default function CodeSnippet({ close }: { close: () => void }) {
     )?.focus();
   }
 
-  function use() {
-    if (!preview) return;
+  async function use() {
     if (useEditorStore.getState().image && !window.confirm("Replace your current work with this code image?")) return;
+    // Render the current text here: the debounced preview may still show the previous snippet.
+    const { blob } = await renderCodeImage(options);
     const state = useEditorStore.getState();
-    state.setImage(URL.createObjectURL(preview.blob), false);
+    state.setImage(URL.createObjectURL(blob), false);
     // The snippet draws its own window chrome, so the editor frame would double it.
     useEditorStore.setState({ browserFrame: "none", name: options.title.trim() || (options.language === "text" ? "Text snippet" : "Code snippet") });
     dismiss();

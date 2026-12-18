@@ -5,7 +5,7 @@ const FORMAT = "screentoclean-backup";
 const VERSION = 1;
 export const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
-const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif", "image/svg+xml"];
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif", "image/bmp", "image/svg+xml"];
 
 export type BackupEntry = { project: Project; source: { type: string; base64: string } };
 export type Backup = { format: typeof FORMAT; version: typeof VERSION; projects: BackupEntry[] };
@@ -27,6 +27,15 @@ function base64ToBytes(base64: string) {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** True when `value` could stand in for `model`: same primitive type, array for array, and matching fields for objects. */
+function sameShape(value: unknown, model: unknown): boolean {
+  if (model === null) return value === null || isRecord(value);
+  if (Array.isArray(model)) return Array.isArray(value);
+  if (typeof model === "object")
+    return isRecord(value) && Object.entries(model).every(([key, field]) => sameShape(value[key], field));
+  return typeof value === typeof model;
+}
+
 function parseEntry(value: unknown, index: number): BackupEntry | string {
   const where = `Project ${index + 1}`;
   if (!isRecord(value) || !isRecord(value.project) || !isRecord(value.source))
@@ -47,8 +56,11 @@ function parseEntry(value: unknown, index: number): BackupEntry | string {
     return `${where} has a corrupted image.`;
   if ((source.base64.length * 3) / 4 > MAX_IMAGE_BYTES) return `${where} image is larger than 50 MB.`;
   // Keep only the style keys the editor knows, so a backup cannot set unrelated editor state.
-  const known = Object.keys(snapshot(useEditorStore.getInitialState()));
-  const style = Object.fromEntries(Object.entries(project.style).filter(([key]) => known.includes(key)));
+  // A value whose shape differs from the default is dropped too, so the editor never opens a malformed setting.
+  const defaults: Record<string, unknown> = snapshot(useEditorStore.getInitialState());
+  const style = Object.fromEntries(
+    Object.entries(project.style).filter(([key, value]) => key in defaults && sameShape(value, defaults[key])),
+  );
   return {
     project: {
       version: 1,
