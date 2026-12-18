@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { bounds, drawLayer, sceneOf, type Layer, type Box } from "@/lib/markup";
+import { bounds, drawLayer, lineHeight, path, sceneOf, textFont, textLines, type Layer, type Box } from "@/lib/markup";
 import {
   handles,
   inside,
@@ -30,6 +30,7 @@ export const tools = [
   "Pen",
   "Step",
   "Text",
+  "Measure",
   "Crop",
 ] as const;
 export type Tool = (typeof tools)[number];
@@ -60,8 +61,7 @@ function drawSelection(ctx: CanvasRenderingContext2D, l: Layer, unit: number, sh
   const corners = handles(l, unit);
   ctx.beginPath();
   if (linear(l)) {
-    ctx.moveTo(l.x, l.y);
-    ctx.lineTo(l.x + l.w, l.y + l.h);
+    for (const p of path(l)) ctx.lineTo(p.x, p.y);
   } else {
     for (const p of corners.slice(0, 4)) ctx.lineTo(p.x, p.y);
     ctx.closePath();
@@ -103,11 +103,14 @@ function drawReview(ctx: CanvasRenderingContext2D, results: Finding[]) {
 }
 
 /** Box of a text-bearing layer; a Callout pads its label by two strokes on every side. */
-export function measureText(text: string, stroke: number, kind: Layer["kind"] = "Text") {
+export function measureText(text: string, stroke: number, kind: Layer["kind"] = "Text", bold?: boolean) {
   const ctx = document.createElement("canvas").getContext("2d")!;
-  ctx.font = `bold ${stroke * 5}px sans-serif`;
+  ctx.font = textFont({ stroke, bold });
   const pad = kind === "Callout" ? stroke * 4 : 0;
-  return { w: Math.max(1, Math.ceil(ctx.measureText(text).width)) + pad, h: stroke * 5 + pad };
+  const lines = textLines(text);
+  const width = Math.max(...lines.map((line) => ctx.measureText(line).width));
+  const size = stroke * 5;
+  return { w: Math.max(1, Math.ceil(width)) + pad, h: size + (lines.length - 1) * lineHeight(size) + pad };
 }
 
 function newLayer(
@@ -117,6 +120,7 @@ function newLayer(
   start: Point,
   end: Point,
   points: Point[],
+  shift = false,
 ) {
   let item: Layer = {
     ...style,
@@ -173,6 +177,7 @@ function newLayer(
       points: path.map((p) => ({ x: (p.x - left) / w, y: (p.y - top) / h })),
     };
   }
+  if (kind === "Measure" && shift) item.area = true;
   if (linear(item)) return Math.hypot(item.w, item.h) >= 2 ? item : undefined;
   if (!item.w || !item.h) return;
   item = { ...item, ...bounds(item) };
@@ -303,7 +308,7 @@ export default function MarkupCanvas({
         return;
       }
       if (tool === "Pen") g.points.push(end);
-      const item = newLayer(tool, style, layers, start, end, g.points);
+      const item = newLayer(tool, style, layers, start, end, g.points, e.shiftKey);
       if (item) return { layers: [...layers, item], crop };
       return;
     }
@@ -352,6 +357,7 @@ export default function MarkupCanvas({
                   se: "nwse-resize",
                   start: "crosshair",
                   end: "crosshair",
+                  bend: "move",
                 }[grip]
               : tool === "Select"
                 ? hit(p) >= 0
