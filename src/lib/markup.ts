@@ -1,10 +1,31 @@
 import { adjustColors, neutral, type Adjustments } from "./imageAdjustments";
 export type Box = { x: number; y: number; w: number; h: number };
+export type Kind =
+  | "Line"
+  | "Step"
+  | "Pen"
+  | "Redact"
+  | "Blur"
+  | "Pixelate"
+  | "Spotlight"
+  | "Magnifier"
+  | "Emoji"
+  | "Callout"
+  | "Arrow"
+  | "Box"
+  | "Ellipse"
+  | "Highlight"
+  | "Text";
+/** Region kinds stay axis-aligned: they cover or sample source pixels, so rotating them is meaningless. */
+export const upright = (kind: Kind) =>
+  kind === "Redact" || kind === "Blur" || kind === "Pixelate" || kind === "Spotlight" || kind === "Magnifier";
+/** What a layer can sample: the untouched source image and every layer it is drawn with. */
+export type Scene = { source: HTMLImageElement; layers: Layer[] };
 export type Layer = Box & {
   angle?: number;
   group?: string;
   points?: Pick<Box, "x" | "y">[];
-  kind: "Line" | "Step" | "Pen" | "Redact" | "Arrow" | "Box" | "Ellipse" | "Highlight" | "Text";
+  kind: Kind;
   name: string;
   color: string;
   stroke: number;
@@ -19,11 +40,28 @@ export function bounds({ x, y, w, h }: Box) {
   return { x: Math.min(x, x + w), y: Math.min(y, y + h), w: Math.abs(w), h: Math.abs(h) };
 }
 
-export function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer) {
+function scaled(source: CanvasImageSource, area: Box, width: number, height: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width));
+  canvas.height = Math.max(1, Math.round(height));
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, area.x, area.y, area.w, area.h, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+function contrast(color: string) {
+  const n = parseInt(color.slice(1, 7), 16);
+  const luma = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+  return luma > 150 ? "#111" : "#fff";
+}
+
+export function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, scene: Scene) {
   if (layer.hidden) return;
   const { x, y, w, h, stroke, kind, color, text } = layer;
+  const { source } = scene;
   ctx.save();
-  if (layer.angle && kind !== "Redact") {
+  if (layer.angle && !upright(kind)) {
     ctx.translate(x + w / 2, y + h / 2);
     ctx.rotate((layer.angle * Math.PI) / 180);
     ctx.translate(-x - w / 2, -y - h / 2);
@@ -40,6 +78,64 @@ export function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer) {
       ctx.fillRect(Math.floor(area.x), Math.floor(area.y), Math.ceil(area.w) + 1, Math.ceil(area.h) + 1);
       break;
     }
+    case "Pixelate":
+    case "Blur": {
+      const area = bounds(layer);
+      if (!area.w || !area.h) break;
+      // Both sample down then back up, so the exported pixels never hold the original detail.
+      const block = kind === "Pixelate" ? Math.max(16, stroke * 3) : Math.max(8, stroke * 2);
+      const small = scaled(source, area, area.w / block, area.h / block);
+      ctx.imageSmoothingEnabled = kind === "Blur";
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(small, area.x, area.y, area.w, area.h);
+      break;
+    }
+    case "Spotlight": {
+      const lights = scene.layers.filter((l) => l.kind === "Spotlight" && !l.hidden);
+      if (lights[0] !== layer) break;
+      const shade = document.createElement("canvas");
+      shade.width = source.width;
+      shade.height = source.height;
+      const dim = shade.getContext("2d")!;
+      dim.fillStyle = "rgba(0,0,0,.55)";
+      dim.fillRect(0, 0, shade.width, shade.height);
+      for (const light of lights) {
+        const area = bounds(light);
+        dim.clearRect(area.x, area.y, area.w, area.h);
+      }
+      ctx.drawImage(shade, 0, 0);
+      break;
+    }
+    case "Magnifier": {
+      const area = bounds(layer);
+      const r = Math.min(area.w, area.h) / 2;
+      const cx = area.x + area.w / 2,
+        cy = area.y + area.h / 2;
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      ctx.drawImage(source, cx - r / 2, cy - r / 2, r, r, cx - r, cy - r, r * 2, r * 2);
+      ctx.restore();
+      ctx.lineWidth = Math.max(2, stroke / 2);
+      ctx.stroke();
+      break;
+    }
+    case "Emoji":
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `${Math.min(Math.abs(w), Math.abs(h)) * 0.85}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      ctx.fillText(text, x + w / 2, y + h / 2 + Math.abs(h) * 0.04);
+      break;
+    case "Callout":
+      ctx.roundRect(x, y, w, h, stroke * 2);
+      ctx.fill();
+      ctx.fillStyle = contrast(color);
+      ctx.font = `bold ${stroke * 5}px sans-serif`;
+      ctx.textBaseline = "top";
+      ctx.fillText(text, x + stroke * 2, y + stroke * 2);
+      break;
     case "Line":
       ctx.moveTo(x, y);
       ctx.lineTo(x + w, y + h);
@@ -112,7 +208,7 @@ export async function flatten(src: string, markup: Markup, signal?: AbortSignal)
   ctx.globalAlpha = 1;
   await adjustColors(ctx, filter, signal);
   signal?.throwIfAborted();
-  for (const layer of markup.layers) drawLayer(ctx, layer);
+  for (const layer of markup.layers) drawLayer(ctx, layer, { source, layers: markup.layers });
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Image too large"))));
   });

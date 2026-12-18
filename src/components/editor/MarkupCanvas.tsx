@@ -16,6 +16,12 @@ import type { Finding } from "@/lib/redact";
 export const tools = [
   "Select",
   "Redact",
+  "Blur",
+  "Pixelate",
+  "Spotlight",
+  "Magnifier",
+  "Emoji",
+  "Callout",
   "Arrow",
   "Line",
   "Box",
@@ -96,10 +102,12 @@ function drawReview(ctx: CanvasRenderingContext2D, results: Finding[]) {
   }
 }
 
-export function measureText(text: string, stroke: number) {
+/** Box of a text-bearing layer; a Callout pads its label by two strokes on every side. */
+export function measureText(text: string, stroke: number, kind: Layer["kind"] = "Text") {
   const ctx = document.createElement("canvas").getContext("2d")!;
   ctx.font = `bold ${stroke * 5}px sans-serif`;
-  return { w: Math.max(1, Math.ceil(ctx.measureText(text).width)), h: stroke * 5 };
+  const pad = kind === "Callout" ? stroke * 4 : 0;
+  return { w: Math.max(1, Math.ceil(ctx.measureText(text).width)) + pad, h: stroke * 5 + pad };
 }
 
 function newLayer(
@@ -120,9 +128,13 @@ function newLayer(
     hidden: false,
     name: kind + " " + (layers.length + 1),
   };
-  if (kind === "Text") {
+  if (kind === "Text" || kind === "Callout") {
     if (!style.text.trim()) return;
-    return { ...item, ...measureText(style.text, style.stroke) };
+    return { ...item, ...measureText(style.text, style.stroke, kind) };
+  }
+  if (kind === "Emoji") {
+    const size = style.stroke * 8;
+    return { ...item, x: start.x - size / 2, y: start.y - size / 2, w: size, h: size };
   }
   if (kind === "Step") {
     const n = 1 + layers.filter((l) => l.kind === "Step").length;
@@ -200,7 +212,7 @@ export default function MarkupCanvas({
     const id = requestAnimationFrame(() => {
       ctx.clearRect(0, 0, source.width, source.height);
       ctx.drawImage(source, 0, 0);
-      for (const item of visible) drawLayer(ctx, item);
+      for (const item of visible) drawLayer(ctx, item, { source, layers: visible });
       drawReview(ctx, results);
       if (area) {
         ctx.fillStyle = "rgba(10,10,20,.65)";

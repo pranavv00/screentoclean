@@ -2,13 +2,66 @@ import Scan from "./Scan";
 import type { Finding } from "@/lib/redact";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Lock, Trash2, Unlock, X } from "lucide-react";
-import { type Layer } from "@/lib/markup";
+import { upright, type Layer } from "@/lib/markup";
 import { useEditorStore } from "@/store/useEditorStore";
 import type { useHistory } from "./useHistory";
 
 import MarkupCanvas, { measureText, tools, type Tool } from "./MarkupCanvas";
 import { arrange, toggleSelection, translate, linear } from "@/lib/selection";
 export type { Tool } from "./MarkupCanvas";
+
+const shortcuts: Partial<Record<string, Tool>> = {
+  v: "Select",
+  b: "Blur",
+  x: "Pixelate",
+  s: "Spotlight",
+  m: "Magnifier",
+  e: "Emoji",
+  n: "Callout",
+};
+const keyFor = (kind: Tool) => Object.keys(shortcuts).find((key) => shortcuts[key] === kind);
+const emojis = ["✅", "❌", "⚠️", "🔥", "👉", "👆", "⭐", "❤️", "🎉", "💡", "🐛", "🔒", "🚀", "👀", "❓", "💯"];
+const swatches = ["#ff405c", "#ff8a00", "#ffdb19", "#2ecc71", "#1e90ff", "#8b5cf6", "#111111", "#ffffff"];
+const sizes = { S: 3, M: 6, L: 12 };
+
+function Palette({ value, change }: { value: string; change: (color: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1" role="group" aria-label="Preset colors">
+      {swatches.map((swatch) => (
+        <button
+          key={swatch}
+          title={swatch}
+          aria-label={"Color " + swatch}
+          aria-pressed={value.toLowerCase() === swatch}
+          onClick={() => change(swatch)}
+          style={{ background: swatch, width: 22, height: 22, padding: 0, border: "1px solid #8888" }}
+        />
+      ))}
+    </div>
+  );
+}
+function Sizes({ value, change }: { value: number; change: (stroke: number) => void }) {
+  return (
+    <div className="flex gap-1" role="group" aria-label="Preset sizes">
+      {Object.entries(sizes).map(([label, n]) => (
+        <button key={label} aria-pressed={value === n} onClick={() => change(n)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+function Emojis({ value, change }: { value: string; change: (emoji: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1" role="group" aria-label="Emoji">
+      {emojis.map((emoji) => (
+        <button key={emoji} aria-pressed={value === emoji} onClick={() => change(emoji)}>
+          {emoji}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function MarkupEditor({
   src,
@@ -36,6 +89,7 @@ export default function MarkupEditor({
   const [color, setColor] = useState("#ff405c");
   const [stroke, setStroke] = useState(6);
   const [text, setText] = useState("Label");
+  const [emoji, setEmoji] = useState(emojis[0]);
 
   const { available, move } = history;
   const { layers, crop, adjustments } = useEditorStore((state) => state.markup);
@@ -55,8 +109,11 @@ export default function MarkupEditor({
   }
   function update(values: Partial<Layer>) {
     const next = { ...layer, ...values };
-    if (next.kind === "Text" && (values.text !== undefined || values.stroke !== undefined))
-      Object.assign(next, measureText(next.text, next.stroke));
+    if (
+      (next.kind === "Text" || next.kind === "Callout") &&
+      (values.text !== undefined || values.stroke !== undefined)
+    )
+      Object.assign(next, measureText(next.text, next.stroke, next.kind));
     commit(layers.map((item, index) => (index === selected ? next : item)));
   }
   function reorder(to: number) {
@@ -93,7 +150,11 @@ export default function MarkupEditor({
           move(event.shiftKey);
           select(-1);
         }
-        if (event.key.toLowerCase() === "v" && !event.metaKey && !event.ctrlKey) setTool("Select");
+        const shortcut = shortcuts[event.key.toLowerCase()];
+        if (shortcut && !event.metaKey && !event.ctrlKey && !event.altKey) {
+          setTool(shortcut);
+          if (shortcut !== "Select") select(-1);
+        }
         if (!selection.length || blocked) return;
         if (event.key === "Delete" || event.key === "Backspace") {
           event.preventDefault();
@@ -118,6 +179,7 @@ export default function MarkupEditor({
           <button
             key={kind}
             aria-pressed={tool === kind}
+            title={keyFor(kind) ? `${kind} (${keyFor(kind)!.toUpperCase()})` : kind}
             onClick={() => {
               setTool(kind);
               select(-1);
@@ -160,7 +222,7 @@ export default function MarkupEditor({
                 layers={layers}
                 crop={crop}
                 tool={tool}
-                style={{ color, stroke, text }}
+                style={{ color, stroke, text: tool === "Emoji" ? emoji : text }}
                 results={results}
                 selected={selection}
                 select={setSelection}
@@ -174,10 +236,12 @@ export default function MarkupEditor({
           <p>
             {tool === "Select"
               ? "Drag to move. Shift-click to select several layers. Hold Alt to bypass snapping."
-              : tool === "Text" || tool === "Step"
+              : tool === "Text" || tool === "Step" || tool === "Emoji" || tool === "Callout"
                 ? "Click to place."
                 : "Drag to draw. Press V to select and move layers."}
             {tool === "Redact" && " Masks cover pixels with opaque black. Review every mask before sharing."}
+            {(tool === "Blur" || tool === "Pixelate") &&
+              " Exports keep only the obscured pixels. Use Redact for passwords and keys."}
           </p>
           {source && (
             <div hidden={tool !== "Redact" && !results.length}>
@@ -215,24 +279,29 @@ export default function MarkupEditor({
           )}
           {!selection.length && tool !== "Select" && tool !== "Crop" && tool !== "Redact" && (
             <>
-              {tool === "Text" && (
+              {(tool === "Text" || tool === "Callout") && (
                 <input aria-label="New text" value={text} onChange={(e) => setText(e.target.value)} />
               )}
+              {tool === "Emoji" && <Emojis value={emoji} change={setEmoji} />}
               <label>
                 Color
                 <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
               </label>
+              <Palette value={color} change={setColor} />
               {tool !== "Highlight" && (
-                <label>
-                  Size
-                  <input
-                    type="range"
-                    min="1"
-                    max="60"
-                    value={stroke}
-                    onChange={(e) => setStroke(+e.target.value)}
-                  />
-                </label>
+                <>
+                  <label>
+                    Size
+                    <input
+                      type="range"
+                      min="1"
+                      max="60"
+                      value={stroke}
+                      onChange={(e) => setStroke(+e.target.value)}
+                    />
+                  </label>
+                  <Sizes value={stroke} change={setStroke} />
+                </>
               )}
             </>
           )}
@@ -382,7 +451,8 @@ export default function MarkupEditor({
                     if (!layer.name.trim()) update({ name: layer.kind });
                   }}
                 />
-                {layer.kind === "Text" && (
+                {layer.kind === "Emoji" && <Emojis value={layer.text} change={(text) => update({ text })} />}
+                {(layer.kind === "Text" || layer.kind === "Callout") && (
                   <input
                     aria-label="Layer text"
                     value={layer.text}
@@ -391,7 +461,7 @@ export default function MarkupEditor({
                 )}
                 <div className="grid grid-cols-2 gap-2">
                   {(["x", "y", "w", "h"] as const).map((key) =>
-                    (layer.kind === "Text" || layer.kind === "Step") &&
+                    (layer.kind === "Text" || layer.kind === "Callout" || layer.kind === "Step") &&
                     (key === "w" || key === "h") ? null : (
                       <label key={key}>
                         {key.toUpperCase()}
@@ -412,7 +482,7 @@ export default function MarkupEditor({
                     ),
                   )}
                 </div>
-                {!linear(layer) && layer.kind !== "Redact" && (
+                {!linear(layer) && !upright(layer.kind) && (
                   <label>
                     Rotation
                     <input
@@ -436,7 +506,8 @@ export default function MarkupEditor({
                         onChange={(e) => update({ color: e.target.value })}
                       />
                     </label>
-                    {layer.kind !== "Highlight" && layer.kind !== "Step" && (
+                    <Palette value={layer.color} change={(color) => update({ color })} />
+                    {layer.kind !== "Highlight" && layer.kind !== "Step" && layer.kind !== "Emoji" && (
                       <label>
                         Size
                         <input
