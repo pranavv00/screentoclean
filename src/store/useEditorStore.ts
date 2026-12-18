@@ -3,8 +3,8 @@ import { blankMarkup, type Markup } from "@/lib/markup";
 import { create } from "zustand";
 import type { ZoomKeyframe } from "@/lib/autoZoom";
 
-export type BackgroundType = "solid" | "gradient" | "mesh" | "transparent";
-export type BrowserFrame = "none" | "mac" | "windows" | "arc" | "minimal";
+export type BackgroundType = "solid" | "gradient" | "mesh" | "transparent" | "image";
+export type BrowserFrame = "none" | "mac" | "mac-light" | "windows" | "windows-light" | "arc" | "minimal";
 export type AspectRatio = `custom:${number}/${number}` | "auto" | "1/1" | "16/9" | "4/3" | "9/16";
 export type ExportFormat = "png" | "jpeg" | "webp";
 export type DeviceMockup = "none" | "iphone" | "ipad" | "two-iphones";
@@ -46,6 +46,14 @@ interface EditorState {
 
   backgroundValue: string;
   setBackgroundValue: (val: string) => void;
+
+  /** Blur radius in px applied to an uploaded image background. */
+  backgroundBlur: number;
+  setBackgroundBlur: (val: number) => void;
+
+  /** URL or title text shown in the browser frame bar. */
+  frameTitle: string;
+  setFrameTitle: (val: string) => void;
 
   browserFrame: BrowserFrame;
   setBrowserFrame: (frame: BrowserFrame) => void;
@@ -166,12 +174,16 @@ export const useEditorStore = create<EditorState>((set) => ({
     set(({ backgroundValue }) => {
       if (backgroundType === "solid" && !backgroundValue.startsWith("#")) {
         backgroundValue = "#000000";
-      } else if (backgroundType === "gradient" && backgroundValue.startsWith("#")) {
+      } else if (backgroundType === "gradient" && !backgroundValue.includes("gradient(")) {
         backgroundValue = defaultGradient;
       }
       return { backgroundType, backgroundValue, activePresetId: null };
     }),
   setBackgroundValue: (backgroundValue) => set({ backgroundValue, activePresetId: null }),
+  backgroundBlur: 0,
+  setBackgroundBlur: (backgroundBlur) => set({ backgroundBlur, activePresetId: null }),
+  frameTitle: "",
+  setFrameTitle: (frameTitle) => set({ frameTitle, activePresetId: null }),
 
   browserFrame: "mac",
   setBrowserFrame: (browserFrame) => set({ browserFrame, deviceMockup: "none", activePresetId: null }),

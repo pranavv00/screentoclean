@@ -5,10 +5,14 @@ import type { ZoomKeyframe } from "./autoZoom";
 import type {
   AspectRatio,
   BackgroundType,
+  Border,
   BrowserFrame,
   DeviceMockup,
   ExportFormat,
+  ShadowStyle,
+  Watermark,
 } from "@/store/useEditorStore";
+import { FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind } from "./composition";
 
 interface Composition {
   includeAudio: boolean;
@@ -26,6 +30,13 @@ interface Composition {
   deviceMockup: DeviceMockup;
   aspectRatio: AspectRatio;
   autoZoomKeyframes?: ZoomKeyframe[];
+  watermark: Watermark | null;
+  border: Border;
+  shadowStyle: ShadowStyle;
+  backgroundBlur: number;
+  /** Decoded image for backgroundType "image". */
+  backgroundImage?: HTMLImageElement;
+  frameTitle: string;
 }
 
 /**
@@ -160,10 +171,45 @@ function drawImageWithFit(
   }
 }
 
-/**
- * Draw a single composed frame onto the off-screen canvas.
- */
 function drawFrame(
+  ctx: CanvasRenderingContext2D,
+  offCanvas: HTMLCanvasElement,
+  mediaEl: HTMLVideoElement | HTMLImageElement,
+  opts: Composition,
+  scale: number,
+  time: number,
+) {
+  drawScene(ctx, offCanvas, mediaEl, opts, scale, time);
+  const { watermark } = opts;
+  if (!watermark?.text.trim()) return;
+  const m = WATERMARK_MARGIN * scale;
+  const { width: cw, height: ch } = offCanvas;
+  const [vertical, horizontal] = watermark.position;
+  ctx.save();
+  ctx.font = `600 ${watermark.size * scale}px ${WATERMARK_FONT}`;
+  ctx.fillStyle = watermark.color;
+  ctx.textBaseline = vertical === "t" ? "top" : "bottom";
+  ctx.textAlign = horizontal === "l" ? "left" : horizontal === "r" ? "right" : "center";
+  const x = horizontal === "l" ? m : horizontal === "r" ? cw - m : cw / 2;
+  ctx.fillText(watermark.text, x, vertical === "t" ? m : ch - m);
+  ctx.restore();
+}
+
+/** Stroke an inset border of `width` inside the current rounded rect path. */
+function strokeInset(ctx: CanvasRenderingContext2D, border: Border, scale: number) {
+  if (border.width <= 0) return;
+  ctx.save();
+  ctx.clip();
+  ctx.lineWidth = border.width * scale * 2;
+  ctx.strokeStyle = border.color;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Draw a single composed frame (without overlays) onto the off-screen canvas.
+ */
+function drawScene(
   ctx: CanvasRenderingContext2D,
   offCanvas: HTMLCanvasElement,
   mediaEl: HTMLVideoElement | HTMLImageElement,
@@ -177,10 +223,13 @@ function drawFrame(
     shadow,
     background,
     backgroundType,
-    browserFrame,
     deviceMockup = "none",
     aspectRatio = "auto",
+    border,
+    shadowStyle,
   } = opts;
+  const browserFrame = frameKind(opts.browserFrame);
+  const palette = frameColors(opts.browserFrame);
   const cw = offCanvas.width;
   const ch = offCanvas.height;
 
@@ -188,7 +237,13 @@ function drawFrame(
   ctx.clearRect(0, 0, cw, ch);
 
   // 2) Draw background
-  if (backgroundType === "transparent") {
+  if (backgroundType === "image" && opts.backgroundImage) {
+    const blur = opts.backgroundBlur * scale;
+    ctx.save();
+    if (blur > 0) ctx.filter = `blur(${blur}px)`;
+    drawImageWithFit(ctx, opts.backgroundImage, "cover", -2 * blur, -2 * blur, cw + 4 * blur, ch + 4 * blur);
+    ctx.restore();
+  } else if (backgroundType === "transparent") {
     if (mediaEl instanceof HTMLVideoElement) {
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, cw, ch);
@@ -433,9 +488,9 @@ function drawFrame(
 
     const r = rounded * scale;
     if (shadow > 0) {
-      ctx.shadowColor = "rgba(0,0,0,0.5)";
+      ctx.shadowColor = shadowStyle.color + "80";
       ctx.shadowBlur = shadow * scale;
-      ctx.shadowOffsetY = 20 * scale;
+      ctx.shadowOffsetY = shadowStyle.offsetY * scale;
     }
     if (auto && browserFrame === "none" && mediaEl instanceof HTMLImageElement) {
       // Apply the shadow to the alpha of the rounded image.
@@ -447,6 +502,8 @@ function drawFrame(
       drawRoundedRect(surface, 0, 0, contentW, contentH, r);
       surface.clip();
       drawImageWithFit(surface, mediaEl, "contain", 0, 0, contentW, contentH);
+      drawRoundedRect(surface, 0, 0, contentW, contentH, r);
+      strokeInset(surface, border, scale);
       ctx.drawImage(layer, contentX, contentY);
       ctx.restore();
       return;
@@ -464,7 +521,7 @@ function drawFrame(
     // Browser frame
     if (browserFrame === "mac") {
       const hh = frameHeaderHeight;
-      ctx.fillStyle = "#2d2d2d";
+      ctx.fillStyle = palette.bar;
       ctx.fillRect(contentX, contentY, contentW, hh);
 
       // traffic dots
@@ -481,14 +538,14 @@ function drawFrame(
       });
     } else if (browserFrame === "windows") {
       const hh = frameHeaderHeight;
-      ctx.fillStyle = "#1c1c1c"; // Dark theme windows
+      ctx.fillStyle = palette.bar;
       ctx.fillRect(contentX, contentY, contentW, hh);
 
       const btnW = 30 * scale;
       const rightX = contentX + contentW;
 
       // Minimize
-      ctx.strokeStyle = "#ffffff";
+      ctx.strokeStyle = palette.icon;
       ctx.lineWidth = 1 * scale;
       ctx.beginPath();
       ctx.moveTo(rightX - btnW * 3 + 10 * scale, contentY + hh / 2);
@@ -557,6 +614,15 @@ function drawFrame(
       // separator
       ctx.fillStyle = "rgba(0,0,0,0.2)";
       ctx.fillRect(contentX, contentY + frameHeaderHeight - 1 * scale, contentW, 1 * scale);
+      if (opts.frameTitle.trim() && browserFrame !== "arc") {
+        ctx.save();
+        ctx.font = `500 ${12 * scale}px ${FRAME_FONT}`;
+        ctx.fillStyle = palette.text;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(opts.frameTitle, contentX + contentW / 2, contentY + frameHeaderHeight / 2, contentW * 0.5);
+        ctx.restore();
+      }
     }
 
     // Draw image/video with correct fit to prevent distortion
@@ -564,6 +630,8 @@ function drawFrame(
     const videoH = contentH - frameHeaderHeight;
     const fit = aspectRatio !== "auto" ? "cover" : "contain";
     drawImageWithFit(ctx, mediaEl, fit, contentX, videoY, contentW, videoH);
+    drawRoundedRect(ctx, contentX, contentY, contentW, contentH, r);
+    strokeInset(ctx, border, scale);
 
     ctx.restore();
   }

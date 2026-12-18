@@ -18,7 +18,7 @@ import {
   VolumeX,
   ZoomIn,
 } from "lucide-react";
-import { useEditorStore } from "@/store/useEditorStore";
+import { useEditorStore, type WatermarkPosition } from "@/store/useEditorStore";
 import { type AudioSource, startScreenRecording, stopScreenRecording } from "@/lib/screenRecorder";
 import { generateCursorZoomKeyframes } from "@/lib/autoZoom";
 import { CanvasSize, ImageAdjustments } from "./ImageAdjustments";
@@ -29,7 +29,9 @@ const ratios = ["auto", "16/9", "1/1", "4/3", "9/16"] as const;
 const frames = [
   ["none", "None", Square],
   ["mac", "macOS", Monitor],
+  ["mac-light", "macOS Light", Monitor],
   ["windows", "Windows", AppWindow],
+  ["windows-light", "Windows Light", AppWindow],
   ["arc", "Arc", Columns2],
 ] as const;
 const devices = [
@@ -241,12 +243,133 @@ function Playback() {
   );
 }
 
+const positions: [WatermarkPosition, string][] = [
+  ["tl", "Top left"],
+  ["tr", "Top right"],
+  ["bl", "Bottom left"],
+  ["bc", "Bottom center"],
+  ["br", "Bottom right"],
+];
+
+function StyleDetails() {
+  const watermark = useEditorStore((state) => state.watermark);
+  const border = useEditorStore((state) => state.border);
+  const shadowStyle = useEditorStore((state) => state.shadowStyle);
+  const deviceMockup = useEditorStore((state) => state.deviceMockup);
+  const { setWatermark, setBorder, setShadowStyle } = useEditorStore.getState();
+  const mark = watermark ?? { text: "", position: "br" as const, color: "#ffffff", size: 18 };
+  const updateMark = (next: Partial<typeof mark>) => setWatermark({ ...mark, ...next });
+
+  return (
+    <>
+      <section>
+        <h2>Shadow</h2>
+        <label className={styles.row}>
+          Color
+          <input
+            type="color"
+            aria-label="Shadow color"
+            value={shadowStyle.color}
+            onChange={(event) => setShadowStyle({ ...shadowStyle, color: event.target.value })}
+          />
+        </label>
+        <label className="block">
+          Vertical offset · {shadowStyle.offsetY}px
+          <input
+            type="range"
+            aria-label="Shadow offset"
+            min={-40}
+            max={80}
+            className="block w-full"
+            value={shadowStyle.offsetY}
+            onChange={(event) => setShadowStyle({ ...shadowStyle, offsetY: event.currentTarget.valueAsNumber })}
+          />
+        </label>
+      </section>
+      {deviceMockup === "none" && (
+        <section>
+          <h2>Border</h2>
+          <label className={styles.row}>
+            Color
+            <input
+              type="color"
+              aria-label="Border color"
+              value={border.color}
+              onChange={(event) => setBorder({ ...border, color: event.target.value })}
+            />
+          </label>
+          <label className="block">
+            Width · {border.width}px
+            <input
+              type="range"
+              aria-label="Border width"
+              min={0}
+              max={24}
+              className="block w-full"
+              value={border.width}
+              onChange={(event) => setBorder({ ...border, width: event.currentTarget.valueAsNumber })}
+            />
+          </label>
+        </section>
+      )}
+      <section>
+        <h2>Watermark</h2>
+        <input
+          type="text"
+          aria-label="Watermark text"
+          placeholder="@yourhandle or caption"
+          className="w-full"
+          maxLength={80}
+          value={mark.text}
+          onChange={(event) => updateMark({ text: event.target.value })}
+        />
+        <label className={styles.row}>
+          Position
+          <select
+            aria-label="Watermark position"
+            value={mark.position}
+            onChange={(event) => updateMark({ position: event.target.value as WatermarkPosition })}
+          >
+            {positions.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.row}>
+          Color
+          <input
+            type="color"
+            aria-label="Watermark color"
+            value={mark.color}
+            onChange={(event) => updateMark({ color: event.target.value })}
+          />
+        </label>
+        <label className="block">
+          Size · {mark.size}px
+          <input
+            type="range"
+            aria-label="Watermark size"
+            min={10}
+            max={64}
+            className="block w-full"
+            value={mark.size}
+            onChange={(event) => updateMark({ size: event.currentTarget.valueAsNumber })}
+          />
+        </label>
+      </section>
+    </>
+  );
+}
+
 export default function LeftSidebar({ edit }: { edit: () => void }) {
   const image = useEditorStore((state) => state.image);
   const isScreenRecording = useEditorStore((state) => state.isScreenRecording);
   const browserFrame = useEditorStore((state) => state.browserFrame);
   const aspectRatio = useEditorStore((state) => state.aspectRatio);
   const deviceMockup = useEditorStore((state) => state.deviceMockup);
+  const frameTitle = useEditorStore((state) => state.frameTitle);
   const isVideo = useEditorStore((state) => state.isVideo);
   const { setPadding, setShadow, setRounded, setBrowserFrame, setAspectRatio, setDeviceMockup } =
     useEditorStore.getState();
@@ -322,7 +445,19 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
             </button>
           ))}
         </div>
+        {browserFrame !== "none" && browserFrame !== "arc" && (
+          <input
+            type="text"
+            aria-label="Frame title"
+            placeholder="URL or title (optional)"
+            className="mt-2 w-full"
+            maxLength={120}
+            value={frameTitle}
+            onChange={(event) => useEditorStore.getState().setFrameTitle(event.target.value)}
+          />
+        )}
       </section>
+      <StyleDetails />
       <section>
         <h2>Device mockup</h2>
         <div className={styles.pairs} role="group" aria-label="Device mockup">

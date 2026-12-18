@@ -75,6 +75,13 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
       const frame = media?.parentElement;
       if (!preview || !frame || media?.getAttribute("src") !== image)
         throw new Error("Wait for the preview to load, then try again.");
+      const { watermark, border, shadowStyle, backgroundBlur, frameTitle } = useEditorStore.getState();
+      let backgroundImage: HTMLImageElement | undefined;
+      if (backgroundType === "image") {
+        backgroundImage = new Image();
+        backgroundImage.src = backgroundValue;
+        await backgroundImage.decode();
+      }
       const options = {
         includeAudio: !videoMuted,
         clip,
@@ -91,6 +98,12 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
         deviceMockup,
         aspectRatio,
         autoZoomKeyframes: autoZoomEnabled ? autoZoomKeyframes : undefined,
+        watermark,
+        border,
+        shadowStyle,
+        backgroundBlur,
+        backgroundImage,
+        frameTitle,
       };
       const engine = import("@/lib/videoExport");
       if (isVideo) {
