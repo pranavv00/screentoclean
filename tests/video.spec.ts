@@ -18,7 +18,7 @@ test("two-phone mockup exports playable video", async ({ page }) => {
     recorder.stop();
     return Array.from(new Uint8Array(await (await clip).arrayBuffer()));
   });
-  await page.locator("input[type=file]").setInputFiles({
+  await page.locator("#media-file").setInputFiles({
     name: "clip.webm",
     mimeType: "video/webm",
     buffer: Buffer.from(data),
@@ -77,7 +77,7 @@ test("trim and manual zoom reach the video download", async ({ page }) => {
     return Array.from(new Uint8Array(await (await clip).arrayBuffer()));
   });
   await page
-    .locator("input[type=file]")
+    .locator("#media-file")
     .setInputFiles({ name: "trim.webm", mimeType: "video/webm", buffer: Buffer.from(data) });
   const scrub = page.getByLabel("Playhead");
   await expect(scrub).toBeEnabled();

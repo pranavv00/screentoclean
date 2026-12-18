@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { toolShortcuts } from "./MarkupEditor";
 
 // Each entry mirrors a binding in Workspace.tsx, MarkupEditor.tsx or MarkupCanvas.tsx.
 const groups: { name: string; keys: [string, string][] }[] = [
@@ -27,7 +28,7 @@ const groups: { name: string; keys: [string, string][] }[] = [
   {
     name: "Annotate",
     keys: [
-      ["V", "Select tool"],
+      ...Object.entries(toolShortcuts).map(([key, tool]): [string, string] => [key.toUpperCase(), tool + " tool"]),
       ["⌘/Ctrl Z", "Undo"],
       ["⌘/Ctrl ⇧ Z", "Redo"],
       ["Delete / Backspace", "Remove selected annotations"],

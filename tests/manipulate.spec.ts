@@ -13,7 +13,7 @@ async function openBoard(page: Page) {
     return canvas.toDataURL().split(",")[1];
   });
   await page
-    .locator("input[type=file]")
+    .locator("#media-file")
     .setInputFiles({ name: "red.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
   await page.getByRole("button", { name: /Crop, annotate/ }).click();
   const dialog = page.getByRole("dialog");

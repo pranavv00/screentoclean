@@ -86,7 +86,7 @@ test("local OCR suggests and applies an email mask without external requests", a
     return canvas.toDataURL().split(",")[1];
   });
   await page
-    .locator("input[type=file]")
+    .locator("#media-file")
     .setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: Buffer.from(image, "base64") });
   await page.getByRole("button", { name: /Crop, annotate/ }).click();
   await page.getByText("Scan for sensitive information").click();

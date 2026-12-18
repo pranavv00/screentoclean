@@ -10,7 +10,7 @@ import MarkupCanvas, { measureText, tools, type Tool } from "./MarkupCanvas";
 import { arrange, toggleSelection, translate, linear } from "@/lib/selection";
 export type { Tool } from "./MarkupCanvas";
 
-const shortcuts: Partial<Record<string, Tool>> = {
+export const toolShortcuts: Partial<Record<string, Tool>> = {
   v: "Select",
   b: "Blur",
   x: "Pixelate",
@@ -19,7 +19,7 @@ const shortcuts: Partial<Record<string, Tool>> = {
   e: "Emoji",
   n: "Callout",
 };
-const keyFor = (kind: Tool) => Object.keys(shortcuts).find((key) => shortcuts[key] === kind);
+const keyFor = (kind: Tool) => Object.keys(toolShortcuts).find((key) => toolShortcuts[key] === kind);
 const emojis = ["✅", "❌", "⚠️", "🔥", "👉", "👆", "⭐", "❤️", "🎉", "💡", "🐛", "🔒", "🚀", "👀", "❓", "💯"];
 const swatches = ["#ff405c", "#ff8a00", "#ffdb19", "#2ecc71", "#1e90ff", "#8b5cf6", "#111111", "#ffffff"];
 const sizes = { S: 3, M: 6, L: 12 };
@@ -150,7 +150,7 @@ export default function MarkupEditor({
           move(event.shiftKey);
           select(-1);
         }
-        const shortcut = shortcuts[event.key.toLowerCase()];
+        const shortcut = toolShortcuts[event.key.toLowerCase()];
         if (shortcut && !event.metaKey && !event.ctrlKey && !event.altKey) {
           setTool(shortcut);
           if (shortcut !== "Select") select(-1);

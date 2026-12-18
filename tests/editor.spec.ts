@@ -45,7 +45,7 @@ for (const width of [375, 1280])
       ctx.fillRect(0, 0, 300, 150);
       return canvas.toDataURL().split(",")[1];
     });
-    await page.locator("input[type=file]").setInputFiles({
+    await page.locator("#media-file").setInputFiles({
       name: "red.png",
       mimeType: "image/png",
       buffer: Buffer.from(image, "base64"),
