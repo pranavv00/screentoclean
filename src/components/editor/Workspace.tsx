@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
-import { Code2, Command, Eye, EyeOff, Maximize, Monitor, Moon, PanelLeft, Redo2, Sun, Undo2 } from "lucide-react";
+import { Code2, Command, Eye, EyeOff, Maximize, MessageSquareQuote, Monitor, Moon, PanelLeft, Redo2, Sun, Undo2 } from "lucide-react";
 import { useEditorStore } from "@/store/useEditorStore";
 import { backgroundPresets } from "@/data/backgrounds";
 import { stopScreenRecording } from "@/lib/screenRecorder";
@@ -15,6 +15,7 @@ import { useHistory } from "./useHistory";
 import { useComposition } from "./useComposition";
 import MarkupEditor, { type Tool } from "./MarkupEditor";
 import CodeSnippet from "./CodeSnippet";
+import PostCard from "./PostCard";
 import "./studio.css";
 
 const panels = ["Adjust", "Style"] as const;
@@ -39,6 +40,7 @@ export default function Workspace() {
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [code, setCode] = useState(false);
+  const [post, setPost] = useState(false);
   const [error, setError] = useState("");
   const image = useEditorStore((state) => state.image);
   const [tool, setTool] = useState<Tool | null>(null);
@@ -200,6 +202,15 @@ export default function Workspace() {
       >
         <Code2 />
       </button>
+      <button
+        id="post-card"
+        title="Post card to image"
+        className="grid"
+        disabled={capturing || exporting}
+        onClick={() => setPost(true)}
+      >
+        <MessageSquareQuote />
+      </button>
       <button title="Commands (⌘/Ctrl K)" className="grid" onClick={() => setPalette(true)}>
         <Command />
       </button>
@@ -279,6 +290,7 @@ export default function Workspace() {
         </div>
       </div>
       {code && <CodeSnippet close={() => setCode(false)} />}
+      {post && <PostCard close={() => setPost(false)} />}
       {palette && (
         <Commands
           close={() => setPalette(false)}
@@ -318,6 +330,7 @@ export default function Workspace() {
                     run: () => document.getElementById("media-file")?.click(),
                   },
                   { label: "Create image from code or text", run: () => setCode(true) },
+                  { label: "Create image from a post card", run: () => setPost(true) },
                   ...(!image ? [{ label: "Try sample project", run: () => sample() }] : []),
                 ]
               : []),
