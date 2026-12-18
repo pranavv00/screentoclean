@@ -1,5 +1,6 @@
 import { outputSize } from "./imageAdjustments";
-import { zoomAt, type Clip } from "./clip";
+import { speedOf, zoomAt, type Clip } from "./clip";
+import { buildPalette, frameDelay, gifFrame, gifHeader, GIF_TRAILER, indexPixels } from "./gif";
 import type { ZoomKeyframe } from "./autoZoom";
 
 import type {
@@ -721,6 +722,7 @@ export async function exportVideo(
   const videoElement = document.createElement("video");
   videoElement.muted = true;
   videoElement.playsInline = true;
+  videoElement.defaultPlaybackRate = speedOf(opts.clip);
   const stream = offCanvas.captureStream(30);
   let audio: AudioContext | undefined;
   let mediaRecorder: MediaRecorder | undefined;
@@ -827,5 +829,94 @@ export async function exportVideo(
     videoElement.load();
     if (mediaRecorder?.state === "recording") mediaRecorder.stop();
     for (const track of stream.getTracks()) track.stop();
+  }
+}
+
+export type GifSettings = { fps: 10 | 15 | 20; maxWidth: 480 | 640 | 800 };
+/** Raw RGBA frames are held until the clip-wide palette is known. */
+const GIF_MEMORY_CAP = 512 * 1024 * 1024;
+
+function waitFor(el: HTMLVideoElement, event: string, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const done = new AbortController();
+    const finish = (fn: () => void) => () => {
+      done.abort();
+      fn();
+    };
+    el.addEventListener(event, finish(resolve), { signal: done.signal });
+    el.addEventListener("error", finish(() => reject(new Error("Cannot read this video. Check the file and its codec."))), {
+      signal: done.signal,
+    });
+    signal.addEventListener("abort", finish(() => reject(signal.reason)), { signal: done.signal });
+  });
+}
+
+async function seek(el: HTMLVideoElement, time: number, signal: AbortSignal) {
+  const seeked = waitFor(el, "seeked", signal);
+  el.currentTime = time;
+  await seeked;
+}
+
+/** Render styled frames by seeking (not real time), then encode an infinitely looping GIF. */
+export async function exportGif(
+  src: string,
+  opts: Composition,
+  { fps, maxWidth }: GifSettings,
+  signal: AbortSignal,
+  onProgress: (progress: number) => void,
+): Promise<Blob> {
+  const { canvas: stage, ctx: stageCtx } = createSurface(opts, 1);
+  const width = Math.min(maxWidth, stage.width);
+  const height = Math.max(1, Math.round((stage.height * width) / stage.width));
+  const out = document.createElement("canvas");
+  out.width = width;
+  out.height = height;
+  const outCtx = out.getContext("2d", { willReadFrequently: true });
+  if (!outCtx) throw new Error("Canvas unavailable. Try a smaller GIF width.");
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  try {
+    const loaded = waitFor(video, "loadeddata", signal);
+    video.src = src;
+    video.load();
+    await loaded;
+    if (!Number.isFinite(video.duration)) await seek(video, 1e9, signal);
+    const end = Math.min(opts.clip.end ?? video.duration, video.duration);
+    const speed = speedOf(opts.clip);
+    const count = Math.max(1, Math.ceil(((end - opts.clip.start) / speed) * fps - 1e-6));
+    const bytes = count * width * height * 4;
+    if (bytes > GIF_MEMORY_CAP)
+      throw new Error(
+        `This GIF needs about ${Math.round(bytes / 2 ** 20)} MB to build (limit ${GIF_MEMORY_CAP / 2 ** 20} MB). Trim the clip, raise the speed, or pick a lower fps or width.`,
+      );
+    const frames: Uint8ClampedArray[] = [];
+    for (let i = 0; i < count; i++) {
+      const time = Math.min(opts.clip.start + (i / fps) * speed, end - 0.001);
+      await seek(video, time, signal);
+      drawFrame(stageCtx, stage, video, opts, stage.width / opts.width, time);
+      outCtx.fillStyle = "#fff";
+      outCtx.fillRect(0, 0, width, height);
+      outCtx.drawImage(stage, 0, 0, width, height);
+      frames.push(outCtx.getImageData(0, 0, width, height).data);
+      onProgress(Math.floor((80 * (i + 1)) / count));
+    }
+    const palette = buildPalette(frames);
+    const parts: BlobPart[] = [gifHeader(width, height, palette)];
+    let previous: Uint8Array | null = null;
+    for (let i = 0; i < count; i++) {
+      signal.throwIfAborted();
+      const indices = indexPixels(palette, frames[i]);
+      parts.push(gifFrame(width, height, indices, previous, frameDelay(i, fps)) as BlobPart);
+      previous = indices;
+      onProgress(80 + Math.floor((19 * (i + 1)) / count));
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    parts.push(GIF_TRAILER as BlobPart);
+    return new Blob(parts, { type: "image/gif" });
+  } finally {
+    video.removeAttribute("src");
+    video.load();
   }
 }

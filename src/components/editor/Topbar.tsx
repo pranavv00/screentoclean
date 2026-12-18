@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ChevronDown, Copy, Download, Scan, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useEditorStore, type ExportFormat } from "@/store/useEditorStore";
+import type { GifSettings } from "@/lib/videoExport";
 
 const untitled = "Untitled project";
 
@@ -49,6 +50,8 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
   const [quality, setQuality] = useState(95);
   const [status, setStatus] = useState("");
   const [job, setJob] = useState<"video" | "image" | "copy" | null>(null);
+  const [videoFormat, setVideoFormat] = useState<"video" | "gif">("video");
+  const [gif, setGif] = useState<GifSettings>({ fps: 15, maxWidth: 640 });
   const active = useRef<AbortController | null>(null);
   const disabled = !!job || !image || isScreenRecording;
 
@@ -111,9 +114,12 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
         setVideoPlaying(false);
         setIsRecording(true);
         setRecordingProgress(0);
-        const { exportVideo } = await engine;
+        const { exportVideo, exportGif } = await engine;
         signal.throwIfAborted();
-        const blob = await exportVideo(image, options, signal, setRecordingProgress);
+        const blob =
+          videoFormat === "gif"
+            ? await exportGif(image, options, gif, signal, setRecordingProgress)
+            : await exportVideo(image, options, signal, setRecordingProgress);
         if (!signal.aborted) download(blob, name);
       } else if (media instanceof HTMLImageElement) {
         const blob = engine.then(({ exportImage }) =>
@@ -212,9 +218,77 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
               ) : (
                 <Download size={15} className="hidden sm:block" />
               )}
-              {isVideo ? "Export video" : "Export"}
-              {isVideo && <span className="text-[10px]">{videoMuted ? "Silent" : "Audio on"}</span>}
+              {isVideo ? (videoFormat === "gif" ? "Export GIF" : "Export video") : "Export"}
+              {isVideo && (
+                <span className="text-[10px]">
+                  {videoFormat === "gif" ? `${gif.fps} fps · ${gif.maxWidth}px` : videoMuted ? "Silent" : "Audio on"}
+                </span>
+              )}
             </button>
+            {isVideo && (
+              <>
+                <button
+                  popoverTarget="video-settings"
+                  aria-label={`Video format ${videoFormat === "gif" ? "GIF" : "MP4 or WebM"}`}
+                  title="Video format"
+                  className="flex h-8 items-center rounded-r-md border-l border-white/30 px-2 hover:bg-black/10"
+                >
+                  <ChevronDown size={14} />
+                </button>
+                <div
+                  id="video-settings"
+                  popover="auto"
+                  className="fixed inset-auto top-14 right-2 m-0 w-60 space-y-4 rounded-xl border border-panel-border bg-panel p-4 text-foreground shadow-xl sm:right-4"
+                >
+                  <label className="flex items-center justify-between">
+                    Format
+                    <select
+                      className="rounded-md border border-panel-border bg-panel p-1"
+                      value={videoFormat}
+                      onChange={(event) => setVideoFormat(event.target.value as "video" | "gif")}
+                    >
+                      <option value="video">Video</option>
+                      <option value="gif">GIF</option>
+                    </select>
+                  </label>
+                  {videoFormat === "gif" && (
+                    <>
+                      <label className="flex items-center justify-between">
+                        Frame rate
+                        <select
+                          className="rounded-md border border-panel-border bg-panel p-1"
+                          value={gif.fps}
+                          onChange={(event) => setGif({ ...gif, fps: Number(event.target.value) as GifSettings["fps"] })}
+                        >
+                          {[10, 15, 20].map((n) => (
+                            <option value={n} key={n}>
+                              {n} fps
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="flex items-center justify-between">
+                        Max width
+                        <select
+                          className="rounded-md border border-panel-border bg-panel p-1"
+                          value={gif.maxWidth}
+                          onChange={(event) =>
+                            setGif({ ...gif, maxWidth: Number(event.target.value) as GifSettings["maxWidth"] })
+                          }
+                        >
+                          {[480, 640, 800].map((n) => (
+                            <option value={n} key={n}>
+                              {n}px
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <p className="text-muted">GIFs are silent and loop forever.</p>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
             {!isVideo && (
               <>
                 <button
