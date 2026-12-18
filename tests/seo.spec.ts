@@ -76,7 +76,7 @@ test("landing page has share metadata, structured data and a visible FAQ", async
   const questions: string[] = faqPage?.mainEntity?.map((q) => q.name) ?? [];
   expect(questions.length).toBeGreaterThanOrEqual(6);
 
-  const faq = page.locator("#faq details summary");
+  const faq = page.locator("#faq details summary > span:first-child");
   await expect(faq).toHaveCount(questions.length);
   expect((await faq.allTextContents()).map((text) => text.trim())).toEqual(questions);
   await page.close();

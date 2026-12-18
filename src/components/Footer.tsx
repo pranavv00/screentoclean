@@ -31,7 +31,7 @@ const groups = [
 export default function Footer() {
   return (
     <footer className="border-t border-(--line) py-12">
-      <div className="max-w-6xl mx-auto px-6 sm:px-8 grid gap-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
+      <div className="max-w-[88rem] mx-auto px-6 sm:px-8 grid gap-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
         <div>
           <Link href="/" className="font-semibold tracking-tight">ScreenToClean</Link>
           <p className="mt-2 text-sm text-(--secondary) max-w-xs leading-relaxed">

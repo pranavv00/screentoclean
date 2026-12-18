@@ -51,11 +51,11 @@ body {
 
 /* Marketing pages: light and dark tokens follow the OS color scheme. */
 .landing {
-  --bg: #fcfcfe;
-  --fg: #191923;
-  --secondary: #575866;
-  --violet: #6746e8;
-  --violet-hover: #5336ca;
+  --bg: #fbfbfa;
+  --fg: #161616;
+  --secondary: #5c5c5a;
+  --violet: #5b3fd6;
+  --violet-hover: #4a30bd;
   --accent-text: #5a3be0;
   --surface: #ffffff;
   --surface-2: #f0f0f5;
@@ -68,12 +68,12 @@ body {
 
 @media (prefers-color-scheme: dark) {
   .landing {
-    --bg: #0d0d12;
-    --fg: #f2f2f7;
-    --secondary: #a6a6b4;
+    --bg: #0e0e0f;
+    --fg: #ededec;
+    --secondary: #a1a1a0;
     --accent-text: #b2a4ff;
-    --surface: #15151c;
-    --surface-2: #22222c;
+    --surface: #161617;
+    --surface-2: #222224;
     --line: rgb(255 255 255 / 0.1);
     --line-strong: rgb(255 255 255 / 0.18);
     color-scheme: dark;

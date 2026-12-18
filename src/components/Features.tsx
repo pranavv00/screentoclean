@@ -1,31 +1,39 @@
-import { Check } from "lucide-react";
-import { features } from "./landing/content";
+import { featureRows, longTail } from "./landing/content";
 
 export default function Features() {
   return (
-    <section id="features" aria-labelledby="features-title" className="max-w-6xl mx-auto px-4 sm:px-8 py-20 md:py-28">
-      <p className="text-sm font-semibold text-(--accent-text)">Features</p>
-      <h2 id="features-title" className="mt-2 text-3xl sm:text-[2.6rem] leading-tight tracking-[-.045em] font-semibold max-w-2xl text-balance">
-        Everything between &ldquo;screenshot&rdquo; and &ldquo;ready to post&rdquo;.
+    <section id="features" aria-labelledby="features-title" className="max-w-[88rem] mx-auto px-4 sm:px-8 pt-24 md:pt-32">
+      <h2 id="features-title" className="text-3xl sm:text-4xl font-semibold tracking-[-.035em] max-w-xl">
+        What&apos;s in the editor
       </h2>
-      <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {features.map(({ icon: Icon, title, body, items }) => (
-          <article key={title} className="rounded-2xl border border-(--line) bg-(--surface) p-6">
-            <span className="grid place-items-center size-10 rounded-xl bg-(--violet)/12 text-(--accent-text)" aria-hidden="true">
-              <Icon size={20} />
-            </span>
-            <h3 className="mt-5 text-lg font-semibold tracking-tight">{title}</h3>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-(--secondary)">{body}</p>
-            <ul className="mt-4 space-y-2 text-sm">
-              {items.map((item) => (
-                <li key={item} className="flex gap-2">
-                  <Check size={16} className="mt-0.5 shrink-0 text-(--accent-text)" aria-hidden="true" />
-                  {item}
-                </li>
+      <div className="mt-10">
+        {featureRows.map(({ title, body, specs }) => (
+          <div key={title} className="grid gap-4 md:gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] border-t border-(--line) py-8">
+            <div>
+              <h3 className="text-xl font-semibold tracking-tight">{title}</h3>
+              <p className="mt-2 max-w-sm leading-relaxed text-(--secondary)">{body}</p>
+            </div>
+            <dl className="divide-y divide-(--line)">
+              {specs.map(([term, detail]) => (
+                <div key={term} className="grid grid-cols-[10rem_1fr] sm:grid-cols-[12rem_1fr] gap-4 py-2.5 text-[15px]">
+                  <dt className="font-medium">{term}</dt>
+                  <dd className="text-(--secondary)">{detail}</dd>
+                </div>
               ))}
-            </ul>
-          </article>
+            </dl>
+          </div>
         ))}
+      </div>
+      <div className="border-t border-(--line) pt-8">
+        <h3 className="text-xl font-semibold tracking-tight">Also included</h3>
+        <dl className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 text-sm">
+          {longTail.map(([term, detail]) => (
+            <div key={term} className="flex justify-between gap-4 border-b border-(--line) py-2.5">
+              <dt className="font-medium">{term}</dt>
+              <dd className="text-right text-(--secondary) font-mono text-[13px]">{detail}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );

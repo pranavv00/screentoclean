@@ -1,24 +1,22 @@
 import Link from "next/link";
-import { ArrowRight, Database, HardDrive, MonitorSmartphone, Plus, Trash2 } from "lucide-react";
 import { faqs, steps, useCases } from "./content";
 
-const heading = "text-3xl sm:text-[2.6rem] leading-tight tracking-[-.045em] font-semibold text-balance";
-const eyebrow = "text-sm font-semibold text-(--accent-text)";
+const wrap = "max-w-[88rem] mx-auto px-4 sm:px-8";
+const heading = "text-3xl sm:text-4xl font-semibold tracking-[-.035em]";
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" aria-labelledby="how-title" className="border-y border-(--line) bg-(--surface)">
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-20 md:py-24">
-        <p className={eyebrow}>How it works</p>
-        <h2 id="how-title" className={heading + " mt-2"}>Three steps, no sign-up.</h2>
-        <ol className="mt-12 grid gap-8 md:grid-cols-3">
+    <section id="how-it-works" aria-labelledby="how-title" className={wrap + " pt-24 md:pt-32"}>
+      <div className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <h2 id="how-title" className={heading}>How it works</h2>
+        <ol className="divide-y divide-(--line) border-y border-(--line)">
           {steps.map(({ title, body }, index) => (
-            <li key={title} className="border-t border-(--line-strong) pt-6">
-              <span className="grid place-items-center size-9 rounded-full bg-(--violet) text-white text-sm font-semibold" aria-hidden="true">
-                {index + 1}
-              </span>
-              <h3 className="mt-5 text-lg font-semibold tracking-tight">{title}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-(--secondary)">{body}</p>
+            <li key={title} className="grid grid-cols-[2.5rem_1fr] gap-2 py-5">
+              <span className="font-mono text-sm text-(--secondary) pt-1" aria-hidden="true">0{index + 1}</span>
+              <div>
+                <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
+                <p className="mt-1 text-(--secondary)">{body}</p>
+              </div>
             </li>
           ))}
         </ol>
@@ -29,60 +27,47 @@ export function HowItWorks() {
 
 export function UseCases() {
   return (
-    <section aria-labelledby="use-cases-title" className="max-w-6xl mx-auto px-4 sm:px-8 py-20 md:py-24">
-      <p className={eyebrow}>Use cases</p>
-      <h2 id="use-cases-title" className={heading + " mt-2"}>Made for the visuals you ship every week.</h2>
-      <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {useCases.map(({ title, body }) => (
-          <li key={title} className="rounded-2xl border border-(--line) p-5">
-            <h3 className="font-semibold tracking-tight">{title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-(--secondary)">{body}</p>
-          </li>
-        ))}
-      </ul>
+    <section aria-labelledby="use-cases-title" className={wrap + " pt-24 md:pt-32"}>
+      <div className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <h2 id="use-cases-title" className={heading}>People use it for</h2>
+        <ul className="flex flex-wrap gap-x-3 gap-y-2 text-xl sm:text-2xl font-medium tracking-tight leading-snug">
+          {useCases.map((item, index) => (
+            <li key={item}>
+              {item}
+              {index < useCases.length - 1 && <span className="ml-3 text-(--secondary)" aria-hidden="true">/</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
 
-const privacyPoints = [
-  {
-    icon: MonitorSmartphone,
-    title: "Processed on your device",
-    body: "Images, recordings, OCR and exports run in your browser. Your media is not sent to a server.",
-  },
-  {
-    icon: HardDrive,
-    title: "Stored only when you choose",
-    body: "Saved projects and completed recordings live in this browser's IndexedDB. Backup files go wherever you save them.",
-  },
-  {
-    icon: Trash2,
-    title: "Yours to delete",
-    body: "Remove saved projects from Local projects, or clear the site data in your browser to remove everything.",
-  },
-];
-
 export function Privacy() {
   return (
-    <section id="privacy" aria-labelledby="privacy-title" className="max-w-6xl mx-auto px-4 sm:px-8">
-      <div className="rounded-3xl bg-[#14121f] text-white p-8 sm:p-12 md:p-14">
-        <p className="text-sm font-semibold text-[#b2a4ff]">Privacy</p>
-        <h2 id="privacy-title" className={heading + " mt-2 max-w-2xl"}>Your screenshots never leave your browser.</h2>
-        <p className="mt-4 max-w-2xl text-[#c9c7d6] leading-relaxed">
-          ScreenToClean has no accounts and no media uploads. We do not use analytics or advertising trackers.
-        </p>
-        <ul className="mt-10 grid gap-8 md:grid-cols-3">
-          {privacyPoints.map(({ icon: Icon, title, body }) => (
-            <li key={title}>
-              <Icon size={22} className="text-[#b2a4ff]" aria-hidden="true" />
-              <h3 className="mt-4 font-semibold tracking-tight">{title}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#c9c7d6]">{body}</p>
-            </li>
+    <section id="privacy" aria-labelledby="privacy-title" className={wrap + " pt-24 md:pt-32"}>
+      <div className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div>
+          <h2 id="privacy-title" className={heading}>Your files stay on your machine</h2>
+          <p className="mt-4 max-w-sm leading-relaxed text-(--secondary)">
+            No accounts, no media uploads, no analytics or ad trackers.{" "}
+            <Link href="/privacy" className="text-(--accent-text) underline underline-offset-4">Privacy policy</Link>
+          </p>
+        </div>
+        <dl className="divide-y divide-(--line) border-y border-(--line) text-[15px]">
+          {[
+            ["Processing", "Rendering, OCR, recording and export run in your browser tab."],
+            ["Saved projects", "Only when you choose Save. Kept in this browser's IndexedDB, with autosave."],
+            ["Recordings", "Completed recordings are kept in IndexedDB on this device."],
+            ["Backups", "Project files you download. They go wherever you save them."],
+            ["Deleting", "Remove projects in Local projects, or clear site data in your browser."],
+          ].map(([term, detail]) => (
+            <div key={term} className="grid sm:grid-cols-[12rem_1fr] gap-1 sm:gap-4 py-3">
+              <dt className="font-medium">{term}</dt>
+              <dd className="text-(--secondary)">{detail}</dd>
+            </div>
           ))}
-        </ul>
-        <Link href="/privacy" className="mt-10 inline-flex items-center gap-2 text-sm font-medium text-white underline underline-offset-4 hover:text-[#d6ceff]">
-          <Database size={16} aria-hidden="true" /> Read the privacy policy
-        </Link>
+        </dl>
       </div>
     </section>
   );
@@ -90,21 +75,21 @@ export function Privacy() {
 
 export function Faq() {
   return (
-    <section id="faq" aria-labelledby="faq-title" className="max-w-6xl mx-auto px-4 sm:px-8 py-20 md:py-28 grid gap-8 md:grid-cols-[1fr_2fr]">
-      <div>
-        <p className={eyebrow}>FAQ</p>
-        <h2 id="faq-title" className={heading + " mt-2"}>Questions, answered.</h2>
-      </div>
-      <div className="divide-y divide-(--line) border-y border-(--line)">
-        {faqs.map(({ question, answer }) => (
-          <details key={question} className="group">
-            <summary className="flex cursor-pointer items-center justify-between gap-4 py-5 font-semibold tracking-tight list-none [&::-webkit-details-marker]:hidden">
-              {question}
-              <Plus size={18} className="shrink-0 transition-transform group-open:rotate-45" aria-hidden="true" />
-            </summary>
-            <p className="pb-6 pr-8 leading-relaxed text-(--secondary)">{answer}</p>
-          </details>
-        ))}
+    <section id="faq" aria-labelledby="faq-title" className={wrap + " pt-24 md:pt-32"}>
+      <div className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <h2 id="faq-title" className={heading}>Questions</h2>
+        <div className="divide-y divide-(--line) border-y border-(--line)">
+          {faqs.map(({ question, answer }) => (
+            <details key={question} className="group">
+              <summary className="flex cursor-pointer items-baseline justify-between gap-4 py-4 font-medium list-none [&::-webkit-details-marker]:hidden">
+                <span>{question}</span>
+                <span className="font-mono text-(--secondary) group-open:hidden" aria-hidden="true">+</span>
+                <span className="font-mono text-(--secondary) hidden group-open:inline" aria-hidden="true">−</span>
+              </summary>
+              <p className="pb-5 pr-8 max-w-2xl leading-relaxed text-(--secondary)">{answer}</p>
+            </details>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -112,13 +97,19 @@ export function Faq() {
 
 export function FinalCta() {
   return (
-    <section aria-labelledby="cta-title" className="px-4 sm:px-8 pb-20 md:pb-28">
-      <div className="max-w-6xl mx-auto rounded-3xl p-10 sm:p-16 text-center text-white" style={{ background: "linear-gradient(135deg, #302b63 0%, #6746e8 100%)" }}>
-        <h2 id="cta-title" className={heading}>Show what you built.</h2>
-        <p className="mt-4 text-white/85 text-lg">Free, no account, and nothing leaves your browser.</p>
-        <Link href="/editor" className="mt-8 inline-flex items-center gap-2.5 bg-white text-[#191923] hover:bg-[#ecebff] font-medium px-5 py-3 rounded-lg shadow-sm">
-          Open the editor <ArrowRight size={17} aria-hidden="true" />
-        </Link>
+    <section aria-labelledby="cta-title" className={wrap + " py-24 md:py-32"}>
+      <div className="border-t border-(--line) pt-10 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
+        <h2 id="cta-title" className="text-4xl sm:text-5xl font-semibold tracking-[-.045em] max-w-2xl leading-[1.05]">
+          Paste your next screenshot here instead.
+        </h2>
+        <div className="flex items-center gap-4">
+          <Link href="/editor" className="inline-flex items-center rounded-lg bg-(--violet) px-5 py-3 text-[15px] font-medium text-white hover:bg-(--violet-hover)">
+            Open the editor
+          </Link>
+          <span className="text-sm text-(--secondary)">
+            <kbd className="font-mono text-[13px] rounded border border-(--line-strong) px-1.5 py-0.5 text-(--fg)">⌘K</kbd> for every command
+          </span>
+        </div>
       </div>
     </section>
   );
