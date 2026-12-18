@@ -212,3 +212,78 @@ test("current style saves as a named preset and can be deleted", async ({ page }
   await page.getByRole("button", { name: "Delete Launch style" }).click();
   await expect(page.getByRole("button", { name: "Launch style", exact: true })).toHaveCount(0);
 });
+
+async function plainCard(page: Page) {
+  await solid(page, "#000000");
+  await page.getByRole("button", { name: "None", exact: true }).first().click();
+  await page.getByLabel("Shadow Blur in pixels").fill("0");
+  return page.evaluate(() => {
+    const preview = document.getElementById("screenshot-preview")!;
+    const card = preview.querySelector("img")!.parentElement!;
+    const p = preview.getBoundingClientRect();
+    const c = card.getBoundingClientRect();
+    return { left: c.left - p.left, top: c.top - p.top, width: c.width, height: c.height, preview: p.width };
+  });
+}
+
+test("position offset and scale move the screenshot in the export", async ({ page }) => {
+  const box = await plainCard(page);
+  const before = await exportPng(page);
+  const scale = before.width / box.preview;
+  const center: [number, number] = [(box.left + box.width / 2) * scale, (box.top + box.height / 2) * scale];
+  const [original] = await before.pixels([center]);
+  await page.getByRole("button", { name: "Position" }).click();
+  await page.getByLabel("Card scale").fill("0.6");
+  await page.getByLabel("Horizontal offset").fill("20");
+  const shift = 0.2 * before.width;
+  const moved = await page.locator("#screenshot-preview img").locator("..").evaluate((el) => el.getBoundingClientRect());
+  const p = await page.locator("#screenshot-preview").evaluate((el) => el.getBoundingClientRect());
+  expect(Math.abs(moved.left + moved.width / 2 - p.left - (box.left + box.width / 2) - shift / scale)).toBeLessThan(2);
+  const after = await exportPng(page);
+  const [shifted, oldLeft] = await after.pixels([
+    [center[0] + shift, center[1]],
+    [(box.left + 8) * scale, center[1]],
+  ]);
+  expect(near(shifted, original, 40)).toBe(true);
+  expect(near(oldLeft, [0, 0, 0, 255], 10)).toBe(true);
+  await page.getByRole("button", { name: "Reset position" }).click();
+  await expect(page.getByLabel("Card scale")).toHaveValue("1");
+});
+
+test("rotation turns the card about its centre in the export", async ({ page }) => {
+  const box = await plainCard(page);
+  await page.getByRole("button", { name: "Position" }).click();
+  await page.getByLabel("Rotate").fill("15");
+  const out = await exportPng(page);
+  const scale = out.width / box.preview;
+  const { left, top, width, height } = box;
+  // Turning the card about its centre uncovers its old top-left corner and keeps the centre on the screenshot.
+  const [topLeft, centre] = await out.pixels([
+    [(left + 4) * scale, (top + 4) * scale],
+    [(left + width * 0.5) * scale, (top + height * 0.5) * scale],
+  ]);
+  expect(near(topLeft, [0, 0, 0, 255], 10)).toBe(true);
+  expect(near(centre, [0, 0, 0, 255], 10)).toBe(false);
+  const rect = await page.locator("#screenshot-preview img").locator("..").evaluate((el) => getComputedStyle(el).rotate);
+  expect(rect).toBe("15deg");
+});
+
+test("screenshot colour suggestions set the exported background", async ({ page }) => {
+  const row = page.getByRole("group", { name: "From your screenshot" });
+  await expect(row.getByRole("button")).toHaveCount(4);
+  const solidSuggestion = row.getByRole("button", { name: "Screenshot solid 3" });
+  const hex = (await solidSuggestion.getAttribute("title"))!;
+  await solidSuggestion.click();
+  await expect(solidSuggestion).toHaveAttribute("aria-pressed", "true");
+  const out = await exportPng(page);
+  const [corner] = await out.pixels([[2, 2]]);
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  expect(near(corner, [...rgb, 255], 4)).toBe(true);
+  const gradient = row.getByRole("button", { name: "Screenshot gradient 1" });
+  const value = (await gradient.getAttribute("title"))!;
+  expect(value).toMatch(/^linear-gradient\(135deg, #[0-9a-f]{6} 0%, #[0-9a-f]{6} 100%\)$/);
+  await gradient.click();
+  const [start] = (await (await exportPng(page)).pixels([[1, 1]]));
+  const from = value.match(/#([0-9a-f]{6})/)![1];
+  expect(near(start, [...[0, 2, 4].map((i) => parseInt(from.slice(i, i + 2), 16)), 255], 30)).toBe(true);
+});

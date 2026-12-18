@@ -273,7 +273,7 @@ function StyleDetails() {
   const transform = useEditorStore((state) => state.transform);
   const { setWatermark, setBorder, setShadowStyle, setTransform } = useEditorStore.getState();
   const placement = [
-    { key: "scale", label: "Scale", min: 0.5, max: 1.2, step: 0.01, unit: "×" },
+    { key: "scale", label: "Card scale", min: 0.5, max: 1.2, step: 0.01, unit: "×" },
     { key: "rotate", label: "Rotate", min: -15, max: 15, step: 1, unit: "°" },
     { key: "x", label: "Horizontal offset", min: -30, max: 30, step: 1, unit: "%" },
     { key: "y", label: "Vertical offset", min: -30, max: 30, step: 1, unit: "%" },
