@@ -1,5 +1,5 @@
 import Scan from "./Scan";
-import type { Finding } from "@/lib/redact";
+import { detectors, type Finding } from "@/lib/redact";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Lock, Trash2, Unlock, X } from "lucide-react";
 import { upright, type Layer } from "@/lib/markup";
@@ -253,13 +253,13 @@ export default function MarkupEditor({
                 apply={() => {
                   const masks: Layer[] = results
                     .filter((item) => item.checked)
-                    .map(({ x, y, w, h, kind }, i) => ({
+                    .map(({ x, y, w, h, detector }, i) => ({
                       x,
                       y,
                       w,
                       h,
                       kind: "Redact",
-                      name: kind + " mask " + (i + 1),
+                      name: (detectors.find((d) => d.id === detector)?.label ?? "Scan") + " mask " + (i + 1),
                       text: "",
                       stroke: 1,
                       color: "#000000",

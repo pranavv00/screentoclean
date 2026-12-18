@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { scan, type Finding } from "@/lib/redact";
+import { detectors, scan, type Finding } from "@/lib/redact";
 
 export default function Scan({
   source,
@@ -33,7 +33,7 @@ export default function Scan({
       if (controller.signal.aborted) return;
       change(matches);
       setStatus(
-        matches.length ? "Review the highlighted lines." : "No matching lines found. Check manually.",
+        matches.length ? "Review the highlighted matches." : "No matches found. Check manually.",
       );
     } catch {
       if (!controller.signal.aborted) setStatus("Could not scan. Retry or draw masks manually.");
@@ -44,7 +44,10 @@ export default function Scan({
   }
   return (
     <section className="grid gap-2">
-      <p>English OCR runs locally and can miss secrets. Suggestions cover entire lines.</p>
+      <p>
+        English OCR runs locally and can miss secrets. Suggestions cover the matching words, or the whole line
+        when OCR cannot place them. Check the export before sharing.
+      </p>
       {busy ? (
         <button
           onClick={() => {
@@ -61,19 +64,22 @@ export default function Scan({
         </button>
       )}
       <span role="status">{status}</span>
-      {results.map((item, i) => (
-        <label key={i}>
-          {item.kind} · {i + 1}
-          <input
-            type="checkbox"
-            disabled={busy}
-            checked={item.checked}
-            onChange={() =>
-              change(results.map((found) => (found === item ? { ...item, checked: !item.checked } : found)))
-            }
-          />
-        </label>
-      ))}
+      {detectors.map(({ id, label }) => {
+        const group = results.filter((r) => r.detector === id);
+        if (!group.length) return null;
+        const on = group.every((r) => r.checked);
+        return (
+          <label key={id}>
+            {label} · {group.length}
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={on}
+              onChange={() => change(results.map((r) => (r.detector === id ? { ...r, checked: !on } : r)))}
+            />
+          </label>
+        );
+      })}
       {results.length > 0 && (
         <>
           <button
@@ -84,7 +90,7 @@ export default function Scan({
               setStatus("Masks applied. Check the result.");
             }}
           >
-            {results.every((r) => r.checked) ? "Redact all" : "Redact selected"}
+            {results.every((r) => r.checked) ? "Redact all selected" : "Redact selected"}
           </button>
           <button
             onClick={() => {
