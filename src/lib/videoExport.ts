@@ -12,13 +12,7 @@ import type {
   ShadowStyle,
   Watermark,
 } from "@/store/useEditorStore";
-import {
-  FRAME_FONT,
-  WATERMARK_FONT,
-  WATERMARK_MARGIN,
-  frameColors,
-  frameKind,
-} from "./composition";
+import { FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind } from "./composition";
 
 interface Composition {
   includeAudio: boolean;
@@ -116,8 +110,7 @@ function drawRoundedRect(
   h: number,
   r: number,
 ) {
-  if (w <= 0 || h <= 0)
-    throw new Error("Reduce padding or enlarge the canvas before exporting.");
+  if (w <= 0 || h <= 0) throw new Error("Reduce padding or enlarge the canvas before exporting.");
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
 }
@@ -134,15 +127,11 @@ function drawImageWithFit(
   dw: number,
   dh: number,
 ) {
-  const imgW =
-    img instanceof HTMLImageElement ? img.naturalWidth : img.videoWidth;
-  const imgH =
-    img instanceof HTMLImageElement ? img.naturalHeight : img.videoHeight;
+  const imgW = img instanceof HTMLImageElement ? img.naturalWidth : img.videoWidth;
+  const imgH = img instanceof HTMLImageElement ? img.naturalHeight : img.videoHeight;
 
-  if (!imgW || !imgH)
-    throw new Error("Media is still loading. Try again in a moment.");
-  if (dh <= 0 || dw <= 0)
-    throw new Error("Reduce padding or enlarge the canvas before exporting.");
+  if (!imgW || !imgH) throw new Error("Media is still loading. Try again in a moment.");
+  if (dh <= 0 || dw <= 0) throw new Error("Reduce padding or enlarge the canvas before exporting.");
 
   const imgRatio = imgW / imgH;
   const destRatio = dw / dh;
@@ -200,19 +189,14 @@ function drawFrame(
   ctx.font = `600 ${watermark.size * scale}px ${WATERMARK_FONT}`;
   ctx.fillStyle = watermark.color;
   ctx.textBaseline = vertical === "t" ? "top" : "bottom";
-  ctx.textAlign =
-    horizontal === "l" ? "left" : horizontal === "r" ? "right" : "center";
+  ctx.textAlign = horizontal === "l" ? "left" : horizontal === "r" ? "right" : "center";
   const x = horizontal === "l" ? m : horizontal === "r" ? cw - m : cw / 2;
   ctx.fillText(watermark.text, x, vertical === "t" ? m : ch - m);
   ctx.restore();
 }
 
 /** Stroke an inset border of `width` inside the current rounded rect path. */
-function strokeInset(
-  ctx: CanvasRenderingContext2D,
-  border: Border,
-  scale: number,
-) {
+function strokeInset(ctx: CanvasRenderingContext2D, border: Border, scale: number) {
   if (border.width <= 0) return;
   ctx.save();
   ctx.clip();
@@ -257,15 +241,7 @@ function drawScene(
     const blur = opts.backgroundBlur * scale;
     ctx.save();
     if (blur > 0) ctx.filter = `blur(${blur}px)`;
-    drawImageWithFit(
-      ctx,
-      opts.backgroundImage,
-      "cover",
-      -2 * blur,
-      -2 * blur,
-      cw + 4 * blur,
-      ch + 4 * blur,
-    );
+    drawImageWithFit(ctx, opts.backgroundImage, "cover", -2 * blur, -2 * blur, cw + 4 * blur, ch + 4 * blur);
     ctx.restore();
   } else if (backgroundType === "transparent") {
     if (mediaEl instanceof HTMLVideoElement) {
@@ -473,15 +449,7 @@ function drawScene(
       ctx.save();
       drawRoundedRect(ctx, screenX, screenY, screenW, screenH, screenR);
       ctx.clip();
-      drawImageWithFit(
-        ctx,
-        mediaEl,
-        "cover",
-        screenX,
-        screenY,
-        screenW,
-        screenH,
-      );
+      drawImageWithFit(ctx, mediaEl, "cover", screenX, screenY, screenW, screenH);
       ctx.restore();
 
       // Notch
@@ -524,18 +492,13 @@ function drawScene(
       ctx.shadowBlur = shadow * scale;
       ctx.shadowOffsetY = shadowStyle.offsetY * scale;
     }
-    if (
-      auto &&
-      browserFrame === "none" &&
-      mediaEl instanceof HTMLImageElement
-    ) {
+    if (auto && browserFrame === "none" && mediaEl instanceof HTMLImageElement) {
       // Apply the shadow to the alpha of the rounded image.
       const layer = document.createElement("canvas");
       layer.width = contentW;
       layer.height = contentH;
       const surface = layer.getContext("2d");
-      if (!surface)
-        throw new Error("Canvas unavailable. Try a smaller output scale.");
+      if (!surface) throw new Error("Canvas unavailable. Try a smaller output scale.");
       drawRoundedRect(surface, 0, 0, contentW, contentH, r);
       surface.clip();
       drawImageWithFit(surface, mediaEl, "contain", 0, 0, contentW, contentH);
@@ -590,12 +553,7 @@ function drawScene(
       ctx.stroke();
 
       // Maximize
-      ctx.strokeRect(
-        rightX - btnW * 2 + 10 * scale,
-        contentY + hh / 2 - 5 * scale,
-        10 * scale,
-        10 * scale,
-      );
+      ctx.strokeRect(rightX - btnW * 2 + 10 * scale, contentY + hh / 2 - 5 * scale, 10 * scale, 10 * scale);
 
       // Close
       ctx.beginPath();
@@ -618,22 +576,10 @@ function drawScene(
       // Sidebar toggle dots
       ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
       ctx.beginPath();
-      ctx.arc(
-        contentX + 16 * scale,
-        contentY + hh / 2,
-        4 * scale,
-        0,
-        Math.PI * 2,
-      );
+      ctx.arc(contentX + 16 * scale, contentY + hh / 2, 4 * scale, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(
-        contentX + 28 * scale,
-        contentY + hh / 2,
-        4 * scale,
-        0,
-        Math.PI * 2,
-      );
+      ctx.arc(contentX + 28 * scale, contentY + hh / 2, 4 * scale, 0, Math.PI * 2);
       ctx.fill();
 
       // Search bar
@@ -650,13 +596,7 @@ function drawScene(
       // Lock icon / text line
       ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
       ctx.beginPath();
-      ctx.arc(
-        searchX + 12 * scale,
-        searchY + searchH / 2,
-        3 * scale,
-        0,
-        Math.PI * 2,
-      );
+      ctx.arc(searchX + 12 * scale, searchY + searchH / 2, 3 * scale, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
       drawRoundedRect(
@@ -673,12 +613,7 @@ function drawScene(
     if (browserFrame !== "none") {
       // separator
       ctx.fillStyle = "rgba(0,0,0,0.2)";
-      ctx.fillRect(
-        contentX,
-        contentY + frameHeaderHeight - 1 * scale,
-        contentW,
-        1 * scale,
-      );
+      ctx.fillRect(contentX, contentY + frameHeaderHeight - 1 * scale, contentW, 1 * scale);
       if (opts.frameTitle.trim() && browserFrame !== "arc") {
         ctx.save();
         ctx.font = `500 ${12 * scale}px ${FRAME_FONT}`;
@@ -740,14 +675,9 @@ export async function exportImage(
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
-        if (!blob?.size)
-          reject(new Error("Encoding failed. Try a smaller output scale."));
+        if (!blob?.size) reject(new Error("Encoding failed. Try a smaller output scale."));
         else if (blob.type !== type)
-          reject(
-            new Error(
-              "This format is unavailable in your browser. Choose PNG.",
-            ),
-          );
+          reject(new Error("This format is unavailable in your browser. Choose PNG."));
         else resolve(blob);
       },
       type,
@@ -771,13 +701,9 @@ export async function exportVideo(
     "video/webm;codecs=vp8",
     "video/webm",
   ];
-  const mimeType = types.find((type) =>
-    window.MediaRecorder?.isTypeSupported?.(type),
-  );
+  const mimeType = types.find((type) => window.MediaRecorder?.isTypeSupported?.(type));
   if (!mimeType || !offCanvas.captureStream)
-    throw new Error(
-      "This browser cannot encode MP4 or WebM. Try another browser.",
-    );
+    throw new Error("This browser cannot encode MP4 or WebM. Try another browser.");
   const videoElement = document.createElement("video");
   videoElement.muted = true;
   videoElement.playsInline = true;
@@ -792,9 +718,7 @@ export async function exportVideo(
       await audio.resume();
       signal.throwIfAborted();
       if (audio.state !== "running")
-        throw new Error(
-          "Audio unavailable. Mute or allow audio playback and retry.",
-        );
+        throw new Error("Audio unavailable. Mute or allow audio playback and retry.");
       const destination = audio.createMediaStreamDestination();
       audio.createMediaElementSource(videoElement).connect(destination);
       videoElement.muted = false;
@@ -821,13 +745,7 @@ export async function exportVideo(
           drawFrame(ctx, offCanvas, videoElement, opts, scale, currentTime);
           if (Number.isFinite(end) && end > opts.clip.start) {
             onProgress(
-              Math.min(
-                99,
-                Math.floor(
-                  (100 * (currentTime - opts.clip.start)) /
-                    (end - opts.clip.start),
-                ),
-              ),
+              Math.min(99, Math.floor((100 * (currentTime - opts.clip.start)) / (end - opts.clip.start))),
             );
           }
           animationId = requestAnimationFrame(renderLoop);
@@ -842,40 +760,23 @@ export async function exportVideo(
       document.addEventListener(
         "visibilitychange",
         () => {
-          if (document.hidden)
-            reject(
-              new Error(
-                "Export interrupted. Keep this tab in view and try again.",
-              ),
-            );
+          if (document.hidden) reject(new Error("Export interrupted. Keep this tab in view and try again."));
         },
         { signal: events.signal },
       );
       recorder.ondataavailable = (event) => {
         if (event.data.size) chunks.push(event.data);
       };
-      recorder.onerror = () =>
-        reject(new Error("Video encoding failed. Try a smaller canvas."));
+      recorder.onerror = () => reject(new Error("Video encoding failed. Try a smaller canvas."));
       recorder.onstop = () => {
         const type = (chunks[0]?.type || recorder.mimeType).split(";")[0];
-        if (
-          !complete ||
-          !chunks.length ||
-          !["video/mp4", "video/webm"].includes(type)
-        ) {
-          reject(
-            new Error(
-              "Incomplete recording. Try a smaller canvas or another browser.",
-            ),
-          );
+        if (!complete || !chunks.length || !["video/mp4", "video/webm"].includes(type)) {
+          reject(new Error("Incomplete recording. Try a smaller canvas or another browser."));
           return;
         }
         resolve(new Blob(chunks, { type }));
       };
-      videoElement.onerror = () =>
-        reject(
-          new Error("Cannot read this video. Check the file and its codec."),
-        );
+      videoElement.onerror = () => reject(new Error("Cannot read this video. Check the file and its codec."));
       videoElement.onended = finish;
       const play = () =>
         videoElement

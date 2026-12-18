@@ -1,13 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Check, LayoutTemplate, Palette, Shuffle, Trash2 } from "lucide-react";
-import {
-  presetStyle,
-  readMyPresets,
-  writeMyPresets,
-  type MyPreset,
-} from "@/lib/myPresets";
+import { presetStyle, readMyPresets, writeMyPresets, type MyPreset } from "@/lib/myPresets";
 import { useEditorStore } from "@/store/useEditorStore";
 import { backgroundCategories, backgroundPresets } from "@/data/backgrounds";
 import { masterPresets } from "@/data/presets";
@@ -31,9 +26,7 @@ const colors = [
     "#48dbfb",
     "#ff9ff3",
     "#54a0ff",
-    ...backgroundPresets
-      .filter((bg) => bg.value.startsWith("#"))
-      .map((bg) => bg.value),
+    ...backgroundPresets.filter((bg) => bg.value.startsWith("#")).map((bg) => bg.value),
   ]),
 ];
 
@@ -54,8 +47,7 @@ function Swatch({ name, value }: { name: string; value: string }) {
   );
 }
 
-const pick = <T,>(items: readonly T[]) =>
-  items[Math.floor(Math.random() * items.length)];
+const pick = <T,>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)];
 
 export function shuffleStyle() {
   useEditorStore.setState({
@@ -79,9 +71,7 @@ function GradientBuilder() {
     setAngle(value.angle);
     useEditorStore
       .getState()
-      .setBackgroundValue(
-        `linear-gradient(${value.angle}deg, ${value.from} 0%, ${value.to} 100%)`,
-      );
+      .setBackgroundValue(`linear-gradient(${value.angle}deg, ${value.from} 0%, ${value.to} 100%)`);
   };
   return (
     <details className={styles.transforms}>
@@ -113,9 +103,7 @@ function GradientBuilder() {
           max={360}
           value={angle}
           className="block w-full"
-          onChange={(event) =>
-            apply({ angle: event.currentTarget.valueAsNumber })
-          }
+          onChange={(event) => apply({ angle: event.currentTarget.valueAsNumber })}
         />
       </label>
     </details>
@@ -134,11 +122,7 @@ function ImageBackground() {
         max={40}
         className="block w-full"
         value={blur}
-        onChange={(event) =>
-          useEditorStore
-            .getState()
-            .setBackgroundBlur(event.currentTarget.valueAsNumber)
-        }
+        onChange={(event) => useEditorStore.getState().setBackgroundBlur(event.currentTarget.valueAsNumber)}
       />
     </label>
   );
@@ -149,7 +133,29 @@ function Backgrounds() {
   const color = useEditorStore((state) => state.backgroundValue);
   const [category, setCategory] = useState("all");
   const [error, setError] = useState("");
-  const upload = useRef<HTMLInputElement>(null);
+  // Created on demand so the editor keeps a single file input for media import.
+  const chooseImage = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg,image/webp,image/avif";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      if (file.size > 8_000_000) return setError("Choose an image under 8 MB.");
+      const reader = new FileReader();
+      reader.onload = () => {
+        setError("");
+        useEditorStore.setState({
+          backgroundType: "image",
+          backgroundValue: String(reader.result),
+          activePresetId: null,
+        });
+      };
+      reader.onerror = () => setError("This image could not be read.");
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  };
 
   return (
     <section>
@@ -163,48 +169,17 @@ function Backgrounds() {
             {option}
           </button>
         ))}
-        <button
-          aria-pressed={type === "image"}
-          onClick={() => upload.current?.click()}
-        >
+        <button aria-pressed={type === "image"} onClick={chooseImage}>
           image
         </button>
       </div>
-      <input
-        ref={upload}
-        type="file"
-        hidden
-        accept="image/png,image/jpeg,image/webp,image/avif"
-        aria-label="Background image file"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (!file) return;
-          if (file.size > 8_000_000)
-            return setError("Choose an image under 8 MB.");
-          const reader = new FileReader();
-          reader.onload = () => {
-            setError("");
-            useEditorStore.setState({
-              backgroundType: "image",
-              backgroundValue: String(reader.result),
-              activePresetId: null,
-            });
-          };
-          reader.onerror = () => setError("This image could not be read.");
-          reader.readAsDataURL(file);
-        }}
-      />
       {error && <p role="alert">{error}</p>}
       {type === "image" && <ImageBackground />}
       {type === "gradient" && (
         <>
           <label className={styles.row}>
             Collection
-            <select
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
-            >
+            <select value={category} onChange={(event) => setCategory(event.target.value)}>
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
                   {cat.label}
@@ -229,9 +204,7 @@ function Backgrounds() {
               type="color"
               aria-label="Background color"
               value={color}
-              onChange={(event) =>
-                useEditorStore.getState().setBackgroundValue(event.target.value)
-              }
+              onChange={(event) => useEditorStore.getState().setBackgroundValue(event.target.value)}
             />
             <span className="uppercase font-mono">{color}</span>
           </label>
@@ -242,9 +215,7 @@ function Backgrounds() {
           </div>
         </>
       )}
-      {type === "transparent" && (
-        <p>Export as PNG to keep the background transparent.</p>
-      )}
+      {type === "transparent" && <p>Export as PNG to keep the background transparent.</p>}
     </section>
   );
 }
@@ -260,9 +231,7 @@ function MyPresets() {
       setPresets(next);
       setError("");
     } catch {
-      setError(
-        "Browser storage is full. Delete a preset or use a smaller background image.",
-      );
+      setError("Browser storage is full. Delete a preset or use a smaller background image.");
     }
   };
 
@@ -326,9 +295,7 @@ function MyPresets() {
             aria-label={`Delete ${preset.name}`}
             title="Delete preset"
             className="px-2"
-            onClick={() =>
-              save(presets.filter((item) => item.id !== preset.id))
-            }
+            onClick={() => save(presets.filter((item) => item.id !== preset.id))}
           >
             <Trash2 size={14} />
           </button>
@@ -361,16 +328,11 @@ function Presets() {
             });
           }}
         >
-          <span
-            className={styles.thumbnail}
-            style={{ background: settings.backgroundValue }}
-          />
+          <span className={styles.thumbnail} style={{ background: settings.backgroundValue }} />
           <span>
             {name}
             <small>
-              {video || settings.aspectRatio === "auto"
-                ? "Auto"
-                : settings.aspectRatio.replace("/", ":")}
+              {video || settings.aspectRatio === "auto" ? "Auto" : settings.aspectRatio.replace("/", ":")}
               {" · "}
               {settings.padding}px padding
             </small>
@@ -386,10 +348,7 @@ export default function RightSidebar() {
   const [presets, setPresets] = useState(false);
 
   return (
-    <aside
-      aria-label="Backgrounds and presets"
-      className={`${styles.panel} ${styles.right}`}
-    >
+    <aside aria-label="Backgrounds and presets" className={`${styles.panel} ${styles.right}`}>
       <section className={styles.tabs}>
         <button aria-pressed={!presets} onClick={() => setPresets(false)}>
           <Palette /> Backgrounds
