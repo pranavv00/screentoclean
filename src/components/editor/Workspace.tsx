@@ -12,6 +12,7 @@ import Topbar from "./Topbar";
 import Commands from "./Commands";
 import Shortcuts from "./Shortcuts";
 import { useHistory } from "./useHistory";
+import { importIntoEditor, receiveLaunchedFiles } from "@/lib/launch";
 import { useComposition } from "./useComposition";
 import MarkupEditor, { type Tool } from "./MarkupEditor";
 import CodeSnippet from "./CodeSnippet";
@@ -84,6 +85,7 @@ export default function Workspace() {
     };
   }, []);
 
+  useEffect(() => receiveLaunchedFiles(importIntoEditor), []);
   const shortcut = useEffectEvent((event: KeyboardEvent) => {
     if (palette || tool || document.querySelector("dialog[open]")) return;
     if (

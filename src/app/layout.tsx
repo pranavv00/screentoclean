@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "./site";
+import ServiceWorker from "@/components/ServiceWorker";
 import "./globals.css";
 
 const inter = Inter({
@@ -59,6 +60,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col selection:bg-[#1a1a1a] selection:text-white">
         {children}
+        <ServiceWorker />
       </body>
     </html>
   );
