@@ -1,13 +1,13 @@
 import Scan from "./Scan";
-import type { Finding } from "@/lib/redact";
+import { detectors, type Finding } from "@/lib/redact";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Lock, Trash2, Unlock, X } from "lucide-react";
-import { upright, type Layer } from "@/lib/markup";
+import { measureLabel, upright, type Layer } from "@/lib/markup";
 import { useEditorStore } from "@/store/useEditorStore";
 import type { useHistory } from "./useHistory";
 
 import MarkupCanvas, { measureText, tools, type Tool } from "./MarkupCanvas";
-import { arrange, toggleSelection, translate, linear } from "@/lib/selection";
+import { arrange, bendable, toggleSelection, translate, linear } from "@/lib/selection";
 export type { Tool } from "./MarkupCanvas";
 
 export const toolShortcuts: Partial<Record<string, Tool>> = {
@@ -23,6 +23,8 @@ const keyFor = (kind: Tool) => Object.keys(toolShortcuts).find((key) => toolShor
 const emojis = ["✅", "❌", "⚠️", "🔥", "👉", "👆", "⭐", "❤️", "🎉", "💡", "🐛", "🔒", "🚀", "👀", "❓", "💯"];
 const swatches = ["#ff405c", "#ff8a00", "#ffdb19", "#2ecc71", "#1e90ff", "#8b5cf6", "#111111", "#ffffff"];
 const sizes = { S: 3, M: 6, L: 12 };
+const fontSizes = { S: 3, M: 5, L: 8, XL: 12 };
+const dashable = new Set<Layer["kind"]>(["Line", "Arrow", "Box", "Ellipse"]);
 
 function Palette({ value, change }: { value: string; change: (color: string) => void }) {
   return (
@@ -40,10 +42,20 @@ function Palette({ value, change }: { value: string; change: (color: string) => 
     </div>
   );
 }
-function Sizes({ value, change }: { value: number; change: (stroke: number) => void }) {
+function Sizes({
+  value,
+  change,
+  presets = sizes,
+  label = "Preset sizes",
+}: {
+  value: number;
+  change: (stroke: number) => void;
+  presets?: Record<string, number>;
+  label?: string;
+}) {
   return (
-    <div className="flex gap-1" role="group" aria-label="Preset sizes">
-      {Object.entries(sizes).map(([label, n]) => (
+    <div className="flex gap-1" role="group" aria-label={label}>
+      {Object.entries(presets).map(([label, n]) => (
         <button key={label} aria-pressed={value === n} onClick={() => change(n)}>
           {label}
         </button>
@@ -111,9 +123,9 @@ export default function MarkupEditor({
     const next = { ...layer, ...values };
     if (
       (next.kind === "Text" || next.kind === "Callout") &&
-      (values.text !== undefined || values.stroke !== undefined)
+      (values.text !== undefined || values.stroke !== undefined || values.bold !== undefined)
     )
-      Object.assign(next, measureText(next.text, next.stroke, next.kind));
+      Object.assign(next, measureText(next.text, next.stroke, next.kind, next.bold));
     commit(layers.map((item, index) => (index === selected ? next : item)));
   }
   function reorder(to: number) {
@@ -145,7 +157,7 @@ export default function MarkupEditor({
         if (results.length) event.preventDefault();
       }}
       onKeyDown={(event) => {
-        if (event.target instanceof HTMLInputElement) return;
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
           event.preventDefault();
           move(event.shiftKey);
@@ -253,13 +265,13 @@ export default function MarkupEditor({
                 apply={() => {
                   const masks: Layer[] = results
                     .filter((item) => item.checked)
-                    .map(({ x, y, w, h, kind }, i) => ({
+                    .map(({ x, y, w, h, detector }, i) => ({
                       x,
                       y,
                       w,
                       h,
                       kind: "Redact",
-                      name: kind + " mask " + (i + 1),
+                      name: (detectors.find((d) => d.id === detector)?.label ?? "Scan") + " mask " + (i + 1),
                       text: "",
                       stroke: 1,
                       color: "#000000",
@@ -280,8 +292,11 @@ export default function MarkupEditor({
           )}
           {!selection.length && tool !== "Select" && tool !== "Crop" && tool !== "Redact" && (
             <>
-              {(tool === "Text" || tool === "Callout") && (
+              {tool === "Callout" && (
                 <input aria-label="New text" value={text} onChange={(e) => setText(e.target.value)} />
+              )}
+              {tool === "Text" && (
+                <textarea aria-label="New text" rows={2} value={text} onChange={(e) => setText(e.target.value)} />
               )}
               {tool === "Emoji" && <Emojis value={emoji} change={setEmoji} />}
               <label>
@@ -455,12 +470,118 @@ export default function MarkupEditor({
                   }}
                 />
                 {layer.kind === "Emoji" && <Emojis value={layer.text} change={(text) => update({ text })} />}
-                {(layer.kind === "Text" || layer.kind === "Callout") && (
+                {layer.kind === "Callout" && (
                   <input
                     aria-label="Layer text"
                     value={layer.text}
                     onChange={(e) => update({ text: e.target.value })}
                   />
+                )}
+                {layer.kind === "Text" && (
+                  <>
+                    <textarea
+                      aria-label="Layer text"
+                      rows={Math.min(6, layer.text.split("\n").length + 1)}
+                      value={layer.text}
+                      onChange={(e) => update({ text: e.target.value })}
+                    />
+                    <Sizes
+                      label="Font size"
+                      presets={fontSizes}
+                      value={layer.stroke}
+                      change={(stroke) => update({ stroke })}
+                    />
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={layer.bold !== false}
+                        onChange={() => update({ bold: layer.bold === false })}
+                      />
+                      Bold
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={!!layer.outline}
+                        onChange={() => update({ outline: !layer.outline || undefined })}
+                      />
+                      Outline
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={!!layer.fill}
+                        onChange={() => update({ fill: layer.fill ? undefined : "#ffffff" })}
+                      />
+                      Background
+                    </label>
+                    {layer.fill && (
+                      <label>
+                        Background color
+                        <input type="color" value={layer.fill} onChange={(e) => update({ fill: e.target.value })} />
+                      </label>
+                    )}
+                    <label>
+                      Align
+                      <select
+                        value={layer.align ?? "left"}
+                        onChange={(e) => update({ align: e.target.value === "center" ? "center" : undefined })}
+                      >
+                        <option value="left">Left</option>
+                        <option value="center">Center</option>
+                      </select>
+                    </label>
+                  </>
+                )}
+                {layer.kind === "Measure" && <output aria-label="Measurement">{measureLabel(layer)}</output>}
+                {bendable(layer) && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!layer.bend}
+                      onChange={() =>
+                        update({
+                          // A new curve bows perpendicular to the chord by a quarter of its length.
+                          bend: layer.bend
+                            ? undefined
+                            : { x: Math.round(-layer.h / 2), y: Math.round(layer.w / 2) },
+                        })
+                      }
+                    />
+                    Curved
+                  </label>
+                )}
+                {layer.kind === "Arrow" && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={layer.heads === "both"}
+                      onChange={() => update({ heads: layer.heads === "both" ? undefined : "both" })}
+                    />
+                    Double-headed
+                  </label>
+                )}
+                {dashable.has(layer.kind) && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!layer.dashed}
+                      onChange={() => update({ dashed: !layer.dashed || undefined })}
+                    />
+                    Dashed
+                  </label>
+                )}
+                {!upright(layer.kind) && (
+                  <label>
+                    Opacity
+                    <input
+                      type="range"
+                      min="10"
+                      max="100"
+                      value={Math.round((layer.opacity ?? 1) * 100)}
+                      onChange={(e) => update({ opacity: +e.target.value >= 100 ? undefined : +e.target.value / 100 })}
+                    />
+                  </label>
                 )}
                 <div className="grid grid-cols-2 gap-2">
                   {(["x", "y", "w", "h"] as const).map((key) =>

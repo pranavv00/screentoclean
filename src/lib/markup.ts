@@ -15,7 +15,8 @@ export type Kind =
   | "Box"
   | "Ellipse"
   | "Highlight"
-  | "Text";
+  | "Text"
+  | "Measure";
 /** Region kinds stay axis-aligned: they cover or sample source pixels, so rotating them is meaningless. */
 export const upright = (kind: Kind) =>
   kind === "Redact" || kind === "Blur" || kind === "Pixelate" || kind === "Spotlight" || kind === "Magnifier";
@@ -33,8 +34,26 @@ export function sceneOf(image: HTMLImageElement, layers: Layer[]): Scene {
   for (const layer of layers) if (layer.kind === "Redact") drawLayer(ctx, layer, scene);
   return scene;
 }
+type Point = Pick<Box, "x" | "y">;
 export type Layer = Box & {
   angle?: number;
+  /** Line, Arrow: control point of a quadratic curve, as an offset from the chord's midpoint. */
+  bend?: Point;
+  /** Arrow: where heads go; absent means the end only. */
+  heads?: "end" | "both";
+  /** Line, Arrow, Box, Ellipse. */
+  dashed?: boolean;
+  /** Shapes and highlights, 0–1; absent means opaque. */
+  opacity?: number;
+  /** Text: absent means bold, as before these options existed. */
+  bold?: boolean;
+  /** Text: background colour behind the label. */
+  fill?: string;
+  /** Text: contrasting outline around each glyph. */
+  outline?: boolean;
+  align?: "left" | "center";
+  /** Measure: label the W×H box spanned by the line instead of its length. */
+  area?: boolean;
   group?: string;
   points?: Pick<Box, "x" | "y">[];
   kind: Kind;
@@ -50,6 +69,47 @@ export const blankMarkup: Markup = { crop: null, layers: [] };
 
 export function bounds({ x, y, w, h }: Box) {
   return { x: Math.min(x, x + w), y: Math.min(y, y + h), w: Math.abs(w), h: Math.abs(h) };
+}
+
+/** The quadratic curve's control point of a bent Line or Arrow. */
+export function control(l: Layer): Point | undefined {
+  return l.bend && { x: l.x + l.w / 2 + l.bend.x, y: l.y + l.h / 2 + l.bend.y };
+}
+/** Points along a Line/Arrow/Measure from start to end, following the curve when bent. */
+export function path(l: Layer, steps = 32): Point[] {
+  const c = control(l);
+  const end = { x: l.x + l.w, y: l.y + l.h };
+  if (!c) return [l, end];
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps,
+      u = 1 - t;
+    return { x: u * u * l.x + 2 * u * t * c.x + t * t * end.x, y: u * u * l.y + 2 * u * t * c.y + t * t * end.y };
+  });
+}
+export const textLines = (text: string) => text.split("\n");
+export const lineHeight = (size: number) => size * 1.2;
+export const textFont = (l: Pick<Layer, "bold" | "stroke">) => `${l.bold === false ? "" : "bold "}${l.stroke * 5}px sans-serif`;
+/** What a Measure layer reads, in source pixels. */
+export function measureLabel(l: Layer) {
+  return l.area ? `${Math.abs(l.w)} × ${Math.abs(l.h)}` : `${Math.round(Math.hypot(l.w, l.h))} px`;
+}
+
+function head(ctx: CanvasRenderingContext2D, tip: Point, from: Point, size: number) {
+  const a = Math.atan2(tip.y - from.y, tip.x - from.x);
+  for (const side of [-1, 1]) {
+    ctx.moveTo(tip.x, tip.y);
+    ctx.lineTo(
+      tip.x - size * Math.cos(a) + side * size * 0.6 * Math.sin(a),
+      tip.y - size * Math.sin(a) - side * size * 0.6 * Math.cos(a),
+    );
+  }
+}
+function stroked(ctx: CanvasRenderingContext2D, l: Layer) {
+  const c = control(l);
+  ctx.moveTo(l.x, l.y);
+  if (c) ctx.quadraticCurveTo(c.x, c.y, l.x + l.w, l.y + l.h);
+  else ctx.lineTo(l.x + l.w, l.y + l.h);
+  ctx.stroke();
 }
 
 /** Averages `area` down to width×height by halving, so every source pixel contributes whatever the browser's scaler does. */
@@ -92,6 +152,9 @@ export function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, scene: Sc
   ctx.lineJoin = "round";
   ctx.fillStyle = ctx.strokeStyle = color;
   ctx.lineWidth = stroke;
+  if (!upright(kind)) ctx.globalAlpha = layer.opacity ?? 1;
+  if (layer.dashed && (kind === "Line" || kind === "Arrow" || kind === "Box" || kind === "Ellipse"))
+    ctx.setLineDash([stroke * 2, stroke * 2.5]);
   ctx.beginPath();
   switch (kind) {
     case "Redact": {
@@ -166,9 +229,7 @@ export function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, scene: Sc
       ctx.fillText(text, x + stroke * 2, y + stroke * 2);
       break;
     case "Line":
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + w, y + h);
-      ctx.stroke();
+      stroked(ctx, layer);
       break;
     case "Pen":
       for (const point of layer.points ?? []) ctx.lineTo(x + point.x * w, y + point.y * h);
@@ -186,7 +247,7 @@ export function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, scene: Sc
       break;
     }
     case "Highlight":
-      ctx.globalAlpha = 0.42;
+      ctx.globalAlpha *= 0.42;
       ctx.fillRect(x, y, w, h);
       break;
     case "Box":
@@ -196,21 +257,71 @@ export function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, scene: Sc
       ctx.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
       ctx.stroke();
       break;
-    case "Text":
-      ctx.font = `bold ${stroke * 5}px sans-serif`;
+    case "Text": {
+      const size = stroke * 5;
+      if (layer.fill) {
+        const pad = size * 0.25;
+        ctx.fillStyle = layer.fill;
+        ctx.roundRect(x - pad, y - pad, w + pad * 2, h + pad * 2, pad);
+        ctx.fill();
+        ctx.fillStyle = color;
+      }
+      ctx.font = textFont(layer);
       ctx.textBaseline = "top";
-      ctx.fillText(text, x, y);
+      ctx.textAlign = layer.align === "center" ? "center" : "left";
+      ctx.strokeStyle = contrast(color);
+      ctx.lineWidth = Math.max(2, size * 0.14);
+      const left = layer.align === "center" ? x + w / 2 : x;
+      for (const [i, line] of textLines(text).entries()) {
+        if (layer.outline) ctx.strokeText(line, left, y + i * lineHeight(size));
+        ctx.fillText(line, left, y + i * lineHeight(size));
+      }
       break;
+    }
     case "Arrow": {
-      ctx.translate(x + w, y + h);
-      ctx.rotate(Math.atan2(h, w));
+      const points = path(layer);
       const size = Math.min(stroke * 4, Math.hypot(w, h) / 2);
-      ctx.moveTo(-Math.hypot(w, h), 0);
-      ctx.lineTo(0, 0);
-      ctx.lineTo(-size, -size * 0.6);
-      ctx.moveTo(0, 0);
-      ctx.lineTo(-size, size * 0.6);
+      stroked(ctx, layer);
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      // Each head points along the curve's tangent at its end, which runs toward the control point.
+      head(ctx, points[points.length - 1], control(layer) ?? layer, size);
+      if (layer.heads === "both") head(ctx, layer, control(layer) ?? points[points.length - 1], size);
       ctx.stroke();
+      break;
+    }
+    case "Measure": {
+      const end = { x: x + w, y: y + h };
+      ctx.setLineDash([]);
+      if (layer.area) ctx.strokeRect(x, y, w, h);
+      else {
+        ctx.moveTo(x, y);
+        ctx.lineTo(end.x, end.y);
+        // End ticks perpendicular to the line.
+        const len = Math.hypot(w, h) || 1,
+          tick = stroke * 2 + 4;
+        const nx = (-h / len) * tick,
+          ny = (w / len) * tick;
+        for (const p of [layer, end]) {
+          ctx.moveTo(p.x - nx, p.y - ny);
+          ctx.lineTo(p.x + nx, p.y + ny);
+        }
+        ctx.stroke();
+      }
+      const label = measureLabel(layer);
+      const font = Math.max(12, stroke * 2 + 10);
+      ctx.font = `bold ${font}px sans-serif`;
+      const tw = ctx.measureText(label).width + font * 0.6;
+      const mid = { x: x + w / 2, y: y + h / 2 };
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(mid.x - tw / 2, mid.y - font * 0.7, tw, font * 1.4, font * 0.3);
+      ctx.fill();
+      ctx.fillStyle = contrast(color);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, mid.x, mid.y);
+      break;
     }
   }
   ctx.restore();

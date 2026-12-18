@@ -1,11 +1,14 @@
-import { bounds, upright, type Box, type Layer } from "./markup";
+import { bounds, path, upright, type Box, type Layer } from "./markup";
 
 export type Point = Pick<Box, "x" | "y">;
 export type Guides = { x?: number; y?: number };
-export type Grip = "nw" | "ne" | "se" | "sw" | "start" | "end" | "turn";
+export type Grip = "nw" | "ne" | "se" | "sw" | "start" | "end" | "turn" | "bend";
 type Handle = Point & { key: Grip };
 export const center = ({ x, y, w, h }: Box) => ({ x: x + w / 2, y: y + h / 2 });
-export const linear = (l: Layer) => l.kind === "Arrow" || l.kind === "Line";
+export const linear = (l: Layer) => l.kind === "Arrow" || l.kind === "Line" || l.kind === "Measure";
+/** Only Line and Arrow bend; the grip sits on the curve at its midpoint. */
+export const bendable = (l: Layer) => l.kind === "Arrow" || l.kind === "Line";
+const chordMid = (l: Layer) => ({ x: l.x + l.w / 2, y: l.y + l.h / 2 });
 
 function rotate(p: Point, origin: Point, degrees: number) {
   const a = (degrees * Math.PI) / 180;
@@ -19,11 +22,17 @@ function rotate(p: Point, origin: Point, degrees: number) {
 
 export function handles(layer: Layer, unit: number): Handle[] {
   const { x, y, w, h } = bounds(layer);
-  if (linear(layer))
-    return [
+  if (linear(layer)) {
+    const ends: Handle[] = [
       { x: layer.x, y: layer.y, key: "start" },
       { x: layer.x + layer.w, y: layer.y + layer.h, key: "end" },
     ];
+    // A straight line offers no bend grip, so dragging its middle still moves it; "Curved" adds one.
+    if (!bendable(layer) || !layer.bend) return ends;
+    const mid = chordMid(layer);
+    // B(½) of a quadratic lies halfway from the chord midpoint to the control point.
+    return [...ends, { x: mid.x + layer.bend.x / 2, y: mid.y + layer.bend.y / 2, key: "bend" }];
+  }
   const corners: Handle[] = [
     { x, y, key: "nw" },
     { x: x + w, y, key: "ne" },
@@ -35,6 +44,14 @@ export function handles(layer: Layer, unit: number): Handle[] {
 }
 
 export function extent(layer: Layer): Box {
+  if (layer.bend) {
+    const points = path(layer);
+    const xs = points.map((p) => p.x),
+      ys = points.map((p) => p.y);
+    const x = Math.min(...xs),
+      y = Math.min(...ys);
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  }
   if (!layer.angle) return bounds(layer);
   const corners = handles(layer, 0).slice(0, 4);
   const xs = corners.map((p) => p.x),
@@ -57,9 +74,14 @@ export function enclosing(items: Layer[]): Box {
 export function inside(layer: Layer, point: Point, tolerance: number) {
   const p = rotate(point, center(layer), -(layer.angle ?? 0));
   if (linear(layer)) {
-    const { x, y, w, h } = layer;
-    const t = Math.max(0, Math.min(1, ((p.x - x) * w + (p.y - y) * h) / (w * w + h * h || 1)));
-    return Math.hypot(p.x - x - t * w, p.y - y - t * h) <= tolerance + layer.stroke / 2;
+    const points = path(layer);
+    return points.slice(1).some((b, i) => {
+      const a = points[i],
+        w = b.x - a.x,
+        h = b.y - a.y;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * w + (p.y - a.y) * h) / (w * w + h * h || 1)));
+      return Math.hypot(p.x - a.x - t * w, p.y - a.y - t * h) <= tolerance + layer.stroke / 2;
+    });
   }
   const { x, y, w, h } = bounds(layer);
   // The magnifier draws a circle of the box's shorter side, not an ellipse filling the box.
@@ -76,6 +98,11 @@ export function resize(layer: Layer, grip: Grip, p: Point, shift: boolean): Laye
     const step = shift ? 15 : 1;
     const angle = Math.round(((Math.atan2(p.y - mid.y, p.x - mid.x) * 180) / Math.PI + 90) / step) * step;
     return { ...layer, angle: (angle + 360) % 360 };
+  }
+  if (grip === "bend") {
+    const mid = chordMid(layer);
+    const bend = { x: Math.round((p.x - mid.x) * 2), y: Math.round((p.y - mid.y) * 2) };
+    return { ...layer, bend };
   }
   if (grip === "start" || grip === "end") {
     const a = grip === "start" ? p : layer;

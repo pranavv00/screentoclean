@@ -325,6 +325,7 @@ export default function Workspace() {
                     "Line",
                     "Pen",
                     "Step",
+                    "Measure",
                   ] as const
                 ).map((kind) => ({
                   label: kind + " screenshot",
