@@ -2,6 +2,8 @@
 
 import { outputSize } from "@/lib/imageAdjustments";
 import Library from "./Library";
+import type { BatchMode } from "./BatchExport";
+import type { ExportSettings } from "@/lib/batch";
 import Link from "next/link";
 import { ChevronDown, Copy, Download, Scan, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -19,9 +21,58 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
 }
 
-export default function Topbar({ tools, image }: { tools: React.ReactNode; image: string | null }) {
-  const {
+/** Export settings for the composition laid out in `preview`. Batch export passes a hidden clone and another ratio. */
+export async function compositionOptions(
+  preview: HTMLElement,
+  frame: HTMLElement,
+  aspectRatio = useEditorStore.getState().aspectRatio,
+) {
+  const state = useEditorStore.getState();
+  const { watermark, border, shadowStyle, transform, backgroundBlur, frameTitle } = state;
+  const { videoMuted, clip, backgroundValue, backgroundType, rounded, shadow, browserFrame, deviceMockup } = state;
+  const { autoZoomEnabled, autoZoomKeyframes } = state;
+  let backgroundImage: HTMLImageElement | undefined;
+  if (backgroundType === "image") {
+    backgroundImage = new Image();
+    backgroundImage.src = backgroundValue;
+    await backgroundImage.decode();
+  }
+  return {
+    includeAudio: !videoMuted,
     clip,
+    width: preview.offsetWidth,
+    height: preview.offsetHeight,
+    frameWidth: frame.offsetWidth,
+    frameHeight: frame.offsetHeight,
+    padding: parseFloat(getComputedStyle(preview).paddingLeft),
+    background: backgroundValue,
+    backgroundType,
+    rounded,
+    shadow,
+    browserFrame,
+    deviceMockup,
+    aspectRatio,
+    autoZoomKeyframes: autoZoomEnabled ? autoZoomKeyframes : undefined,
+    watermark,
+    border,
+    shadowStyle,
+    transform,
+    backgroundBlur,
+    backgroundImage,
+    frameTitle,
+  };
+}
+
+export default function Topbar({
+  tools,
+  image,
+  batch,
+}: {
+  tools: React.ReactNode;
+  image: string | null;
+  batch?: (mode: BatchMode, settings: ExportSettings) => void;
+}) {
+  const {
     isVideo,
     videoMuted,
     setVideoPlaying,
@@ -31,15 +82,7 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
     setIsRecording,
     recordingProgress,
     setRecordingProgress,
-    shadow,
-    rounded,
-    backgroundValue,
-    backgroundType,
-    browserFrame,
-    deviceMockup,
     aspectRatio,
-    autoZoomEnabled,
-    autoZoomKeyframes,
   } = useEditorStore();
   const name = useEditorStore((state) => state.name);
   const setName = (name: string) => useEditorStore.setState({ name });
@@ -78,37 +121,7 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
       const frame = media?.parentElement;
       if (!preview || !frame || media?.getAttribute("src") !== image)
         throw new Error("Wait for the preview to load, then try again.");
-      const { watermark, border, shadowStyle, transform, backgroundBlur, frameTitle } = useEditorStore.getState();
-      let backgroundImage: HTMLImageElement | undefined;
-      if (backgroundType === "image") {
-        backgroundImage = new Image();
-        backgroundImage.src = backgroundValue;
-        await backgroundImage.decode();
-      }
-      const options = {
-        includeAudio: !videoMuted,
-        clip,
-        width: preview.offsetWidth,
-        height: preview.offsetHeight,
-        frameWidth: frame.offsetWidth,
-        frameHeight: frame.offsetHeight,
-        padding: parseFloat(getComputedStyle(preview).paddingLeft),
-        background: backgroundValue,
-        backgroundType,
-        rounded,
-        shadow,
-        browserFrame,
-        deviceMockup,
-        aspectRatio,
-        autoZoomKeyframes: autoZoomEnabled ? autoZoomKeyframes : undefined,
-        watermark,
-        border,
-        shadowStyle,
-        transform,
-        backgroundBlur,
-        backgroundImage,
-        frameTitle,
-      };
+      const options = await compositionOptions(preview, frame);
       const engine = import("@/lib/videoExport");
       if (isVideo) {
         setVideoPlaying(false);
@@ -361,6 +374,19 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
                   {exportFormat === "jpeg" && (
                     <p className="text-muted">JPEG fills transparent areas with white.</p>
                   )}
+                  {(["sizes", "batch"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      id={"export-" + mode}
+                      popoverTarget="image-settings"
+                      popoverTargetAction="hide"
+                      disabled={disabled || !batch}
+                      onClick={() => batch?.(mode, { format: exportFormat, scale, quality })}
+                      className="block w-full rounded-md border border-panel-border px-2 py-1.5 text-left hover:bg-foreground/5 disabled:opacity-50"
+                    >
+                      {mode === "sizes" ? "Export all sizes…" : "Batch export…"}
+                    </button>
+                  ))}
                 </div>
               </>
             )}

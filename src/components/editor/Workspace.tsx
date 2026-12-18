@@ -17,6 +17,8 @@ import { useComposition } from "./useComposition";
 import MarkupEditor, { type Tool } from "./MarkupEditor";
 import CodeSnippet from "./CodeSnippet";
 import PostCard from "./PostCard";
+import BatchExport, { type BatchMode } from "./BatchExport";
+import type { ExportSettings } from "@/lib/batch";
 import "./studio.css";
 
 const panels = ["Adjust", "Style"] as const;
@@ -42,6 +44,7 @@ export default function Workspace() {
   const [shortcuts, setShortcuts] = useState(false);
   const [code, setCode] = useState(false);
   const [post, setPost] = useState(false);
+  const [batch, setBatch] = useState<{ mode: BatchMode; settings: ExportSettings } | null>(null);
   const [error, setError] = useState("");
   const image = useEditorStore((state) => state.image);
   const [tool, setTool] = useState<Tool | null>(null);
@@ -220,7 +223,11 @@ export default function Workspace() {
   );
   return (
     <div className="studio" data-theme={theme}>
-      <Topbar tools={tools} image={composition.pending ? null : composition.image} />
+      <Topbar
+        tools={tools}
+        image={composition.pending ? null : composition.image}
+        batch={(mode, settings) => setBatch({ mode, settings })}
+      />
       {capturing && (
         <button
           className="bg-red-700 text-white text-xs p-2"
@@ -293,6 +300,7 @@ export default function Workspace() {
       </div>
       {code && <CodeSnippet close={() => setCode(false)} />}
       {post && <PostCard close={() => setPost(false)} />}
+      {batch && <BatchExport {...batch} close={() => setBatch(null)} />}
       {palette && (
         <Commands
           close={() => setPalette(false)}
@@ -365,6 +373,18 @@ export default function Workspace() {
                     label: "Export current format",
                     run: () => document.getElementById("export-action")?.click(),
                   },
+                  ...(video
+                    ? []
+                    : [
+                        {
+                          label: "Export all social sizes",
+                          run: () => document.getElementById("export-sizes")?.click(),
+                        },
+                        {
+                          label: "Batch export screenshots",
+                          run: () => document.getElementById("export-batch")?.click(),
+                        },
+                      ]),
                 ]
               : []),
           ]}
