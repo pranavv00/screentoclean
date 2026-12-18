@@ -267,6 +267,12 @@ export default function Workspace() {
                   [
                     "Select",
                     "Redact",
+                    "Blur",
+                    "Pixelate",
+                    "Spotlight",
+                    "Magnifier",
+                    "Emoji",
+                    "Callout",
                     "Arrow",
                     "Text",
                     "Crop",

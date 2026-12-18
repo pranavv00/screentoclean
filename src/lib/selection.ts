@@ -1,4 +1,4 @@
-import { bounds, type Box, type Layer } from "./markup";
+import { bounds, upright, type Box, type Layer } from "./markup";
 
 export type Point = Pick<Box, "x" | "y">;
 export type Guides = { x?: number; y?: number };
@@ -30,7 +30,7 @@ export function handles(layer: Layer, unit: number): Handle[] {
     { x: x + w, y: y + h, key: "se" },
     { x, y: y + h, key: "sw" },
   ];
-  if (layer.kind !== "Redact") corners.push({ x: x + w / 2, y: y - 24 * unit, key: "turn" });
+  if (!upright(layer.kind)) corners.push({ x: x + w / 2, y: y - 24 * unit, key: "turn" });
   return corners.map((p) => ({ ...p, ...rotate(p, center(layer), layer.angle ?? 0) }));
 }
 
@@ -62,7 +62,7 @@ export function inside(layer: Layer, point: Point, tolerance: number) {
     return Math.hypot(p.x - x - t * w, p.y - y - t * h) <= tolerance + layer.stroke / 2;
   }
   const { x, y, w, h } = bounds(layer);
-  if (layer.kind === "Ellipse" || layer.kind === "Step")
+  if (layer.kind === "Ellipse" || layer.kind === "Step" || layer.kind === "Magnifier")
     return Math.hypot((p.x - x - w / 2) / (w / 2 + tolerance), (p.y - y - h / 2) / (h / 2 + tolerance)) <= 1;
   return p.x >= x - tolerance && p.y >= y - tolerance && p.x <= x + w + tolerance && p.y <= y + h + tolerance;
 }
@@ -89,12 +89,13 @@ export function resize(layer: Layer, grip: Grip, p: Point, shift: boolean): Laye
   let width = Math.max(1, Math.round(sx * (local.x - anchor.x)));
   let height = Math.max(1, Math.round(sy * (local.y - anchor.y)));
   let stroke = layer.stroke;
-  if (shift || layer.kind === "Text" || layer.kind === "Step") {
+  const text = layer.kind === "Text" || layer.kind === "Callout";
+  if (shift || text || layer.kind === "Step" || layer.kind === "Emoji" || layer.kind === "Magnifier") {
     const ratio = Math.max(width / Math.max(w, 1), height / Math.max(h, 1));
-    if (layer.kind === "Text") {
+    if (text) {
       stroke = Math.max(1, Math.min(60, Math.round(layer.stroke * ratio)));
       width = Math.round((w * stroke) / layer.stroke);
-      height = stroke * 5;
+      height = Math.round((h * stroke) / layer.stroke);
     } else {
       width = Math.max(1, Math.round(w * ratio));
       height = Math.max(1, Math.round(h * ratio));
