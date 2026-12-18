@@ -34,7 +34,12 @@ export default function CodeSnippet({ close }: { close: () => void }) {
 
   useEffect(() => {
     trigger.current = document.activeElement;
-    dialog.current?.showModal();
+    // Wait a frame so the key press that opened us (Enter in the palette) cannot activate a control in here.
+    const frame = requestAnimationFrame(() => {
+      dialog.current?.showModal();
+      dialog.current?.querySelector("textarea")?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -71,7 +76,8 @@ export default function CodeSnippet({ close }: { close: () => void }) {
     if (useEditorStore.getState().image && !window.confirm("Replace your current work with this code image?")) return;
     const state = useEditorStore.getState();
     state.setImage(URL.createObjectURL(preview.blob), false);
-    useEditorStore.setState({ name: options.title.trim() || (options.language === "text" ? "Text snippet" : "Code snippet") });
+    // The snippet draws its own window chrome, so the editor frame would double it.
+    useEditorStore.setState({ browserFrame: "none", name: options.title.trim() || (options.language === "text" ? "Text snippet" : "Code snippet") });
     dismiss();
   }
 
@@ -103,6 +109,7 @@ export default function CodeSnippet({ close }: { close: () => void }) {
               aria-label="Code or text"
               className={field + " font-mono text-xs min-h-64"}
               spellCheck={false}
+              wrap={options.language === "text" ? "soft" : "off"}
               value={options.code}
               onChange={(event) => set({ code: event.target.value })}
               onKeyDown={(event) => {
