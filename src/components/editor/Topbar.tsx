@@ -75,7 +75,7 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
       const frame = media?.parentElement;
       if (!preview || !frame || media?.getAttribute("src") !== image)
         throw new Error("Wait for the preview to load, then try again.");
-      const { watermark, border, shadowStyle, backgroundBlur, frameTitle } = useEditorStore.getState();
+      const { watermark, border, shadowStyle, transform, backgroundBlur, frameTitle } = useEditorStore.getState();
       let backgroundImage: HTMLImageElement | undefined;
       if (backgroundType === "image") {
         backgroundImage = new Image();
@@ -101,6 +101,7 @@ export default function Topbar({ tools, image }: { tools: React.ReactNode; image
         watermark,
         border,
         shadowStyle,
+        transform,
         backgroundBlur,
         backgroundImage,
         frameTitle,

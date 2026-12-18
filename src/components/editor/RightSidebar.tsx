@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { imageColors, suggestedBackgrounds } from "@/lib/palette";
 import { Check, LayoutTemplate, Palette, Shuffle, Trash2 } from "lucide-react";
 import { presetStyle, readMyPresets, writeMyPresets, type MyPreset } from "@/lib/myPresets";
 import { useEditorStore } from "@/store/useEditorStore";
@@ -128,6 +129,52 @@ function ImageBackground() {
   );
 }
 
+function ScreenshotBackgrounds() {
+  const image = useEditorStore((state) => state.image);
+  const isVideo = useEditorStore((state) => state.isVideo);
+  const background = useEditorStore((state) => state.backgroundValue);
+  const [sampled, setSampled] = useState<{ image: string; colors: string[] | null } | null>(null);
+  useEffect(() => {
+    if (!image || isVideo) return;
+    const element = new Image();
+    element.crossOrigin = "anonymous";
+    element.onload = () => setSampled({ image, colors: imageColors(element) });
+    element.onerror = () => setSampled({ image, colors: null });
+    element.src = image;
+    return () => {
+      element.onload = element.onerror = null;
+    };
+  }, [image, isVideo]);
+  const colors = !isVideo && sampled?.image === image ? sampled.colors : null;
+  if (!colors) return null;
+  return (
+    <div role="group" aria-label="From your screenshot">
+      <p>From your screenshot</p>
+      <div className={styles.colors}>
+        {suggestedBackgrounds(colors).map((suggestion, index) => (
+          <button
+            key={suggestion.value}
+            className={styles.swatch}
+            aria-label={`Screenshot ${suggestion.type} ${index + 1}`}
+            title={suggestion.value}
+            aria-pressed={background === suggestion.value}
+            style={{ background: suggestion.value }}
+            onClick={() =>
+              useEditorStore.setState({
+                backgroundType: suggestion.type,
+                backgroundValue: suggestion.value,
+                activePresetId: null,
+              })
+            }
+          >
+            {background === suggestion.value && <Check size={16} strokeWidth={3} />}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Backgrounds() {
   const type = useEditorStore((state) => state.backgroundType);
   const color = useEditorStore((state) => state.backgroundValue);
@@ -174,6 +221,7 @@ function Backgrounds() {
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
+      <ScreenshotBackgrounds />
       {type === "image" && <ImageBackground />}
       {type === "gradient" && (
         <>

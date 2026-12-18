@@ -13,6 +13,9 @@ export type WatermarkPosition = "tl" | "tr" | "bl" | "br" | "bc";
 export type Watermark = { text: string; position: WatermarkPosition; color: string; size: number };
 export type Border = { width: number; color: string };
 export type ShadowStyle = { color: string; offsetY: number };
+/** Screenshot card placement: scale factor, rotation in degrees, offset in % of canvas size. */
+export type CardTransform = { scale: number; rotate: number; x: number; y: number };
+export const IDENTITY_TRANSFORM: CardTransform = { scale: 1, rotate: 0, x: 0, y: 0 };
 
 interface EditorState {
   clip: Clip;
@@ -40,6 +43,9 @@ interface EditorState {
 
   shadowStyle: ShadowStyle;
   setShadowStyle: (shadowStyle: ShadowStyle) => void;
+
+  transform: CardTransform;
+  setTransform: (transform: CardTransform) => void;
 
   backgroundType: BackgroundType;
   setBackgroundType: (type: BackgroundType) => void;
@@ -167,6 +173,9 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   shadowStyle: { color: "#000000", offsetY: 20 },
   setShadowStyle: (shadowStyle) => set({ shadowStyle, activePresetId: null }),
+
+  transform: IDENTITY_TRANSFORM,
+  setTransform: (transform) => set({ transform }),
 
   backgroundType: "gradient",
   backgroundValue: defaultGradient,
