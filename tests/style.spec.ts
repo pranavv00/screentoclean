@@ -287,3 +287,206 @@ test("screenshot colour suggestions set the exported background", async ({ page 
   const from = value.match(/#([0-9a-f]{6})/)![1];
   expect(near(start, [...[0, 2, 4].map((i) => parseInt(from.slice(i, i + 2), 16)), 255], 30)).toBe(true);
 });
+
+/** A solid PNG made in the page, for upload through the real file pickers. */
+async function solidPng(page: Page, color: string, width: number, height: number) {
+  const base64 = await page.evaluate(
+    ({ color, width, height }) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, width, height);
+      return canvas.toDataURL().split(",")[1];
+    },
+    { color, width, height },
+  );
+  return { name: "solid.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64") };
+}
+
+async function exportBytes(page: Page) {
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  return readFile(await (await download).path());
+}
+
+const BACKGROUND = "#ff00ff";
+
+/** Solid card on a solid background, square corners, no frame and no shadow, so the card edge is exact. */
+async function tiltCard(page: Page) {
+  await page.locator("#media-file").setInputFiles(await solidPng(page, "#2060c0", 800, 500));
+  await expect(page.locator("#screenshot-preview img")).toBeVisible();
+  await solid(page, BACKGROUND);
+  await page.getByRole("button", { name: "None", exact: true }).first().click();
+  await page.getByLabel("Shadow Blur in pixels").fill("0");
+  await page.getByLabel("Roundness in pixels").fill("0");
+  await page.getByRole("button", { name: "Shadow", exact: true }).click();
+  await page.getByLabel("Shadow offset").fill("0");
+  await page.getByRole("button", { name: "3D tilt" }).click();
+}
+
+/** The card's four corners as the browser projects them, scaled to export pixels. */
+async function previewCorners(page: Page, exportWidth: number) {
+  return page.getByTestId("screenshot-card").evaluate((card, exportWidth) => {
+    const preview = document.getElementById("screenshot-preview")!.getBoundingClientRect();
+    const scale = exportWidth / preview.width;
+    return [
+      ["0", "0"],
+      ["100%", "0"],
+      ["100%", "100%"],
+      ["0", "100%"],
+    ].map(([left, top]) => {
+      const probe = document.createElement("div");
+      probe.style.cssText = `position:absolute;left:${left};top:${top};width:0;height:0`;
+      card.append(probe);
+      const rect = probe.getBoundingClientRect();
+      probe.remove();
+      return [(rect.left - preview.left) * scale, (rect.top - preview.top) * scale] as [number, number];
+    });
+  }, exportWidth);
+}
+
+/**
+ * Finds each card corner in the PNG as the non-background pixel furthest toward that corner, and checks that
+ * every sampled point inside the card is card-coloured (no mesh seams). Returns the corner errors in px.
+ */
+async function measureCorners(page: Page, bytes: Buffer, expected: [number, number][]) {
+  return page.evaluate(
+    async ({ data, expected }) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + data;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(image, 0, 0);
+      const { data: px, width, height } = ctx.getImageData(0, 0, image.width, image.height);
+      const cx = expected.reduce((sum, [x]) => sum + x, 0) / 4;
+      const cy = expected.reduce((sum, [, y]) => sum + y, 0) / 4;
+      const errors = expected.map(([ex, ey]) => {
+        const length = Math.hypot(ex - cx, ey - cy);
+        const [dx, dy] = [(ex - cx) / length, (ey - cy) / length];
+        let best = -Infinity;
+        let found = [0, 0];
+        for (let y = 0; y < height; y++)
+          for (let x = 0; x < width; x++) {
+            const i = (y * width + x) * 4;
+            // Card where the pixel is at least half way from magenta to the card blue.
+            if (px[i] > 144 || px[i + 2] < 160) continue;
+            const score = (x + 0.5) * dx + (y + 0.5) * dy;
+            if (score > best) [best, found] = [score, [x + 0.5, y + 0.5]];
+          }
+        return Math.hypot(found[0] - ex, found[1] - ey);
+      });
+      let seams = 0;
+      const [a, b, c, d] = expected;
+      for (let j = 1; j < 60; j++)
+        for (let k = 1; k < 60; k++) {
+          const [u, v] = [0.02 + (0.96 * k) / 60, 0.02 + (0.96 * j) / 60];
+          const x = (1 - u) * (1 - v) * a[0] + u * (1 - v) * b[0] + u * v * c[0] + (1 - u) * v * d[0];
+          const y = (1 - u) * (1 - v) * a[1] + u * (1 - v) * b[1] + u * v * c[1] + (1 - u) * v * d[1];
+          const i = (Math.round(y) * width + Math.round(x)) * 4;
+          if (Math.abs(px[i] - 0x20) > 8 || Math.abs(px[i + 1] - 0x60) > 8 || Math.abs(px[i + 2] - 0xc0) > 8) seams++;
+        }
+      return { errors, seams };
+    },
+    { data: bytes.toString("base64"), expected },
+  );
+}
+
+async function pngWidth(bytes: Buffer) {
+  return bytes.readUInt32BE(16);
+}
+
+for (const preset of ["Right", "Isometric"]) {
+  test(`${preset} tilt export matches the preview's projected corners`, async ({ page }) => {
+    await tiltCard(page);
+    await page.getByRole("button", { name: preset, exact: true }).click();
+    const bytes = await exportBytes(page);
+    const expected = await previewCorners(page, await pngWidth(bytes));
+    const { errors, seams } = await measureCorners(page, bytes, expected);
+    console.log(`${preset} corner error px`, errors.map((e) => e.toFixed(2)).join(" "));
+    expect(Math.max(...errors)).toBeLessThan(2);
+    expect(seams).toBe(0);
+  });
+}
+
+test("tilt combined with rotate, scale and offset matches the preview", async ({ page }) => {
+  await tiltCard(page);
+  await page.getByLabel("Tilt vertical").fill("15");
+  await page.getByLabel("Tilt horizontal").fill("-20");
+  await page.getByLabel("Perspective").fill("900");
+  await page.getByRole("button", { name: "Position" }).click();
+  await page.getByLabel("Rotate").fill("8");
+  await page.getByLabel("Card scale").fill("0.8");
+  await page.getByLabel("Horizontal offset").fill("10");
+  await page.getByLabel("Vertical offset").fill("-5");
+  const bytes = await exportBytes(page);
+  const expected = await previewCorners(page, await pngWidth(bytes));
+  const { errors, seams } = await measureCorners(page, bytes, expected);
+  console.log("combined corner error px", errors.map((e) => e.toFixed(2)).join(" "));
+  expect(Math.max(...errors)).toBeLessThan(2);
+  expect(seams).toBe(0);
+});
+
+test("Flat tilt exports the same bytes as no tilt", async ({ page }) => {
+  await page.getByRole("button", { name: "3D tilt" }).click();
+  const before = await exportBytes(page);
+  await page.getByRole("button", { name: "Right", exact: true }).click();
+  await expect(page.getByTestId("tilt-shadow")).toBeVisible();
+  await page.getByRole("button", { name: "Flat", exact: true }).click();
+  await expect(page.getByTestId("tilt-shadow")).toHaveCount(0);
+  expect((await exportBytes(page)).equals(before)).toBe(true);
+});
+
+test("brand logo exports at its corner and survives save and reload", async ({ page }) => {
+  await solid(page, "#000000");
+  await page.getByRole("button", { name: "Brand kit" }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add logo" }).click();
+  await (await chooser).setFiles(await solidPng(page, "#ff0000", 100, 100));
+  await page.getByLabel("Logo corner").selectOption("bl");
+  await expect(page.getByTestId("brand-logo")).toBeVisible();
+  const reds = async () => {
+    const out = await exportPng(page);
+    const scale = out.width / (await page.locator("#screenshot-preview").evaluate((el: HTMLElement) => el.offsetWidth));
+    // Logo is 64 preview px, 16 px from the edges.
+    const box = 40 * scale;
+    const corners = [
+      [26 * scale, 26 * scale],
+      [out.width - 26 * scale - box, 26 * scale],
+      [26 * scale, out.height - 26 * scale - box],
+      [out.width - 26 * scale - box, out.height - 26 * scale - box],
+    ];
+    const counts = [];
+    for (const [x, y] of corners)
+      counts.push((await out.region(x, y, box, box)).filter(([r, g, b]) => r > 230 && g < 30 && b < 30).length);
+    return counts;
+  };
+  const [tl, tr, bl, br] = await reds();
+  expect(bl).toBeGreaterThan(0.95 * (bl + 1));
+  expect([tl, tr, br]).toEqual([0, 0, 0]);
+  const library = page.getByRole("button", { name: "Local projects", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Local projects" });
+  await library.click();
+  await dialog.getByText("Save project locally").click();
+  await expect(dialog.getByTitle("Export backup").first()).toBeEnabled();
+  await page.reload({ waitUntil: "networkidle" });
+  await library.click();
+  await dialog.getByText("Untitled project").first().click();
+  await expect(page.getByTestId("brand-logo")).toBeVisible();
+  const after = await reds();
+  expect(after[2]).toBeGreaterThan(0);
+  expect([after[0], after[1], after[3]]).toEqual([0, 0, 0]);
+});
+
+test("saved brand colours are offered as swatches for the background", async ({ page }) => {
+  await solid(page, "#000000");
+  await page.getByRole("button", { name: "Brand kit" }).click();
+  await page.getByLabel("New brand color").fill("#12ab34");
+  await page.getByRole("button", { name: "Save brand color" }).click();
+  await page.getByRole("button", { name: "Background brand color #12ab34" }).click();
+  await expect(page.locator("#screenshot-preview")).toHaveCSS("background-color", "rgb(18, 171, 52)");
+});
