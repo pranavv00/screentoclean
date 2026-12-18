@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { bounds, drawLayer, type Layer, type Box } from "@/lib/markup";
+import { bounds, drawLayer, sceneOf, type Layer, type Box } from "@/lib/markup";
 import {
   handles,
   inside,
@@ -212,7 +212,8 @@ export default function MarkupCanvas({
     const id = requestAnimationFrame(() => {
       ctx.clearRect(0, 0, source.width, source.height);
       ctx.drawImage(source, 0, 0);
-      for (const item of visible) drawLayer(ctx, item, { source, layers: visible });
+      const scene = sceneOf(source, visible);
+      for (const item of visible) drawLayer(ctx, item, scene);
       drawReview(ctx, results);
       if (area) {
         ctx.fillStyle = "rgba(10,10,20,.65)";

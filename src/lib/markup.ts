@@ -19,8 +19,20 @@ export type Kind =
 /** Region kinds stay axis-aligned: they cover or sample source pixels, so rotating them is meaningless. */
 export const upright = (kind: Kind) =>
   kind === "Redact" || kind === "Blur" || kind === "Pixelate" || kind === "Spotlight" || kind === "Magnifier";
-/** What a layer can sample: the untouched source image and every layer it is drawn with. */
-export type Scene = { source: HTMLImageElement; layers: Layer[] };
+/** What a layer can sample. `source` is a canvas, never the raw image, so only `sceneOf` can build one. */
+export type Scene = { source: HTMLCanvasElement; layers: Layer[] };
+/** Solid redactions are painted into the sampled pixels first, so Blur, Pixelate and Magnifier cannot expose them. */
+export function sceneOf(image: HTMLImageElement, layers: Layer[]): Scene {
+  const source = document.createElement("canvas");
+  source.width = image.naturalWidth;
+  source.height = image.naturalHeight;
+  const ctx = source.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable");
+  ctx.drawImage(image, 0, 0);
+  const scene = { source, layers };
+  for (const layer of layers) if (layer.kind === "Redact") drawLayer(ctx, layer, scene);
+  return scene;
+}
 export type Layer = Box & {
   angle?: number;
   group?: string;
@@ -208,7 +220,8 @@ export async function flatten(src: string, markup: Markup, signal?: AbortSignal)
   ctx.globalAlpha = 1;
   await adjustColors(ctx, filter, signal);
   signal?.throwIfAborted();
-  for (const layer of markup.layers) drawLayer(ctx, layer, { source, layers: markup.layers });
+  const scene = sceneOf(source, markup.layers);
+  for (const layer of markup.layers) drawLayer(ctx, layer, scene);
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Image too large"))));
   });
