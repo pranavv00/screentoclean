@@ -89,7 +89,7 @@ export const detectors = [
     id: "secret-label",
     label: "Labelled secret",
     test: (t: string) =>
-      /\b(?:passw(?:or)?d|secret|api[ _-]?key|access[ _-]?token|bearer)\b\s*[:=]?\s*\S{4,}/i.test(t) ||
+      /\b(?:passw(?:or)?d|secret|api[ _-]?key|access[ _-]?token)\b\s*[:=]\s*\S{4,}|\bbearer\s+[\w.~+/-]{8,}/i.test(t) ||
       /\b[A-Z][A-Z0-9]*_[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)\s*=\s*\S+/.test(t),
   },
   {
