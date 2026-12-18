@@ -126,6 +126,13 @@ export function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, scene: Sc
         dim.clearRect(area.x, area.y, area.w, area.h);
       }
       ctx.drawImage(shade, 0, 0);
+      // Each spotlight's colour and size draw its outline, so the inspector controls change the image.
+      for (const light of lights) {
+        const area = bounds(light);
+        ctx.strokeStyle = light.color;
+        ctx.lineWidth = light.stroke;
+        ctx.strokeRect(area.x, area.y, area.w, area.h);
+      }
       break;
     }
     case "Magnifier": {

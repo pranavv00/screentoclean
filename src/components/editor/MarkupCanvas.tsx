@@ -137,7 +137,7 @@ function newLayer(
     return { ...item, x: start.x - size / 2, y: start.y - size / 2, w: size, h: size };
   }
   if (kind === "Step") {
-    const n = 1 + layers.filter((l) => l.kind === "Step").length;
+    const n = 1 + Math.max(0, ...layers.filter((l) => l.kind === "Step").map((l) => Number(l.text) || 0));
     const radius = style.stroke * 4;
     return {
       ...item,
