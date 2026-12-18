@@ -208,6 +208,14 @@ function strokeInset(ctx: CanvasRenderingContext2D, border: Border, scale: numbe
   ctx.restore();
 }
 
+/** Canvas equivalent of CSS `text-overflow: ellipsis`: cut at a character so the text plus "…" fits. */
+function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  const chars = Array.from(text);
+  while (chars.length && ctx.measureText(chars.join("") + "…").width > maxWidth) chars.pop();
+  return chars.join("") + "…";
+}
+
 /**
  * Draw a single composed frame (without overlays) onto the off-screen canvas.
  */
@@ -616,10 +624,9 @@ function drawScene(
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(
-          opts.frameTitle,
+          ellipsize(ctx, opts.frameTitle, contentW * 0.5),
           contentX + contentW / 2,
           contentY + frameHeaderHeight / 2,
-          contentW * 0.5,
         );
         ctx.restore();
       }
