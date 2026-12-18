@@ -54,8 +54,6 @@ export const steps = [
   { title: "Export or copy.", body: "Choose a platform size or 1×–3×. Download, or copy to the clipboard." },
 ];
 
-export const useCases = ["Launch posts", "Docs and changelogs", "Bug reports", "Social and Open Graph cards", "App store screenshots"];
-
 export const faqs: { question: string; answer: string }[] = [
   {
     question: "Is ScreenToClean free?",
