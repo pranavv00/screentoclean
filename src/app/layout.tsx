@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "./site";
 import "./globals.css";
 
 const inter = Inter({
@@ -8,9 +9,42 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://screentoclean.vercel.app"),
-  title: "ScreenToClean | The visual toolkit for people who build",
-  description: "Style screenshots and screen recordings with backgrounds, frames and device mockups directly in your browser.",
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
+  title: SITE_NAME + ": free screenshot beautifier and screen recorder",
+  description: SITE_DESCRIPTION,
+  keywords: [
+    "screenshot beautifier",
+    "screenshot editor",
+    "browser mockup",
+    "device mockup",
+    "screen recorder",
+    "code to image",
+    "social media image sizes",
+    "redact screenshot",
+    "annotate screenshot",
+  ],
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_US",
+    title: SITE_NAME + ": make your screenshots look launch-ready",
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_NAME + ": make your screenshots look launch-ready",
+    description: SITE_DESCRIPTION,
+  },
+  robots: { index: true, follow: true },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fcfcfe" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d0d12" },
+  ],
 };
 
 export default function RootLayout({

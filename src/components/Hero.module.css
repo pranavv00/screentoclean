@@ -1,12 +1,12 @@
 .demo {
-  margin: clamp(2rem, 3.5vw, 3rem) auto 0;
-  max-width: 62rem;
+  margin: clamp(2.5rem, 5vw, 4rem) auto 0;
+  max-width: 64rem;
   overflow: hidden;
-  border: 1px solid #dedee6;
-  border-radius: 16px;
-  background: white;
-  box-shadow: 0 20px 55px -20px #24204430, 0 3px 12px #24204408;
-  scroll-margin-top: 1.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 30px 70px -30px #24204455, 0 3px 12px #24204410;
+  scroll-margin-top: 5rem;
 }
 
 .stage {
@@ -14,6 +14,7 @@
   place-items: center;
   aspect-ratio: 16 / 9;
   container-type: inline-size;
+  transition: background 0.35s ease;
 }
 
 .frame {
@@ -44,7 +45,16 @@
   width: 100%;
 }
 
-@media (max-width: 24rem) {
+.glow {
+  position: absolute;
+  inset: -10rem 0 auto;
+  height: 36rem;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(50% 60% at 50% 30%, rgb(103 70 232 / 0.16), transparent 70%);
+}
+
+@media (max-width: 26rem) {
   .demo figcaption {
     flex-direction: column;
     gap: 12px;

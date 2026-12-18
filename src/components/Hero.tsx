@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, MousePointer2, ShieldCheck } from "lucide-react";
+import { ArrowRight, Lock, Play } from "lucide-react";
 import { backgroundPresets } from "@/data/backgrounds";
 import styles from "./Hero.module.css";
 
@@ -15,39 +15,42 @@ export default function Hero() {
   const sample = background.id === "s1" ? "/editor#sample" : "/editor#sample:" + background.id;
 
   return (
-    <section className="px-4 sm:px-8 pt-12 md:pt-17">
-      <div className="text-center">
-        <h1 className="text-[clamp(2rem,6.15vw,4.875rem)] tracking-[-.065em] font-semibold leading-[1.05] text-balance">
-          You build great products.<br />
-          <span className="text-(--violet)">Make them look great.</span>
-        </h1>
-        <p className="mt-5 mx-auto max-w-[39rem] text-base md:text-lg leading-relaxed text-(--secondary) text-balance">
-          Transform screenshots, screen recordings and code snippets into stunning product visuals, directly in your browser.
+    <section aria-labelledby="hero-title" className="relative isolate px-4 sm:px-8 pt-12 md:pt-20">
+      <div className={styles.glow} aria-hidden="true" />
+      <div className="text-center max-w-4xl mx-auto">
+        <p className="inline-flex items-center gap-2 rounded-full border border-(--line-strong) bg-(--surface) px-3 py-1 text-xs sm:text-[13px] font-medium text-(--secondary)">
+          <span className="size-1.5 rounded-full bg-(--violet)" aria-hidden="true" />
+          Free screenshot and screen recording editor
         </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3 text-[15px] font-medium">
-          <Link href="/editor" className="inline-flex items-center gap-3 bg-(--violet) hover:bg-[#5336ca] text-white px-5 py-3 rounded-lg shadow-sm">
-            Start creating for free <ArrowRight size={17} />
+        <h1 id="hero-title" className="mt-5 text-[clamp(2.25rem,6.4vw,4.75rem)] tracking-[-.055em] font-semibold leading-[1.03] text-balance">
+          Make your screenshots look <span className="text-(--accent-text)">launch-ready.</span>
+        </h1>
+        <p className="mt-5 mx-auto max-w-[40rem] text-base md:text-lg leading-relaxed text-(--secondary) text-balance">
+          Add backgrounds, browser frames and device mockups, annotate and redact, then export at the exact size every channel wants. All in your browser, in under a minute.
+        </p>
+        <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3 text-[15px] font-medium">
+          <Link href="/editor" className="inline-flex justify-center items-center gap-2.5 bg-(--violet) hover:bg-(--violet-hover) text-white px-5 py-3 rounded-lg shadow-sm">
+            Open the editor, it&apos;s free <ArrowRight size={17} aria-hidden="true" />
           </Link>
-          <Link href={sample} className="inline-flex items-center gap-2 bg-white hover:bg-[#f4f4fa] border border-black/15 px-5 py-3 rounded-lg shadow-xs">
-            <MousePointer2 size={17} /> Try an interactive demo
+          <Link href={sample} className="inline-flex justify-center items-center gap-2 bg-(--surface) hover:bg-(--surface-2) border border-(--line-strong) px-5 py-3 rounded-lg shadow-xs">
+            <Play size={16} aria-hidden="true" /> Try it with a sample
           </Link>
         </div>
-        <p className="flex flex-wrap justify-center items-center gap-x-4 gap-y-2 text-(--secondary) text-xs sm:text-[13px] mt-5">
-          <span className="inline-flex items-center gap-1.5"><ShieldCheck size={15} /> Local processing</span>
-          <span className="inline-flex items-center gap-1.5"><Check size={15} /> No signup</span>
-          <span className="inline-flex items-center gap-1.5"><Check size={15} /> No watermark</span>
+        <p className="mt-5 inline-flex items-center gap-1.5 text-(--secondary) text-[13px]">
+          <Lock size={14} aria-hidden="true" />
+          No account. No upload. Your images never leave your device.
         </p>
       </div>
 
       <figure id="demo" className={styles.demo}>
         <figcaption className="flex items-center justify-between gap-2 px-2.5 py-3 sm:px-5">
-          <div role="group" aria-label="Compare styling" className="flex p-1 rounded-lg bg-[#f0f0f5] text-xs sm:text-sm font-medium">
+          <div role="group" aria-label="Compare styling" className="flex p-1 rounded-lg bg-(--surface-2) text-xs sm:text-sm font-medium">
             {["Before", "After"].map(label => (
               <button
                 key={label}
                 aria-pressed={styled === (label === "After")}
                 onClick={() => setStyled(label === "After")}
-                className="cursor-pointer rounded-md px-2.5 sm:px-4 py-1.5 text-(--secondary) aria-pressed:bg-white aria-pressed:text-[#191923] aria-pressed:shadow-sm"
+                className="cursor-pointer rounded-md px-2.5 sm:px-4 py-1.5 text-(--secondary) aria-pressed:bg-(--surface) aria-pressed:text-(--fg) aria-pressed:shadow-sm"
               >
                 {label}
               </button>
@@ -62,7 +65,7 @@ export default function Hero() {
                 title={item.name}
                 aria-pressed={styled && item.id === background.id}
                 style={{background: item.value}}
-                className="size-6 sm:size-7 cursor-pointer rounded-full aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-[#191923] focus-visible:ring-5 focus-visible:ring-blue-300"
+                className="size-6 sm:size-7 cursor-pointer rounded-full ring-1 ring-black/10 aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-(--fg)"
                 onClick={() => {
                   setBackground(item);
                   setStyled(true);
@@ -70,8 +73,8 @@ export default function Hero() {
               />
             ))}
           </div>
-          <Link href={sample} className="hidden md:flex items-center gap-1.5 text-(--violet) font-medium text-sm hover:underline">
-            Edit sample <ArrowRight size={16} />
+          <Link href={sample} className="hidden md:flex items-center gap-1.5 text-(--accent-text) font-medium text-sm hover:underline">
+            Edit this sample <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </figcaption>
         <div className={styles.stage} style={{background: styled ? background.value : "#f3f3f6"}}>

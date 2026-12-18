@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { PUBLIC_PATHS, SITE_URL } from "../src/app/site";
 
-const origin = "https://screentoclean.vercel.app";
-const paths = ["/", "/editor", "/privacy", "/terms"];
+// The build and the test must agree on NEXT_PUBLIC_SITE_URL (both fall back to localhost).
+const origin = SITE_URL;
+const paths: string[] = [...PUBLIC_PATHS];
 
 test("public routes have unique server-rendered metadata", async ({ browser, baseURL }) => {
   const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
@@ -53,4 +55,62 @@ test("landing page is readable before JavaScript runs", async ({ browser, baseUR
   await expect(page.locator("h1")).toHaveCSS("opacity", "1");
   await expect(page.getByText("Get started").locator("..")).toHaveCSS("opacity", "1");
   await page.close();
+});
+
+test("landing page has share metadata, structured data and a visible FAQ", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  await page.goto("/");
+  await expect(page.locator("h1")).toHaveCount(1);
+  for (const property of ["og:title", "og:description", "og:image", "og:image:width"]) {
+    expect(await page.locator(`meta[property="${property}"]`).getAttribute("content")).toBeTruthy();
+  }
+  expect(await page.locator('meta[name="twitter:card"]').getAttribute("content")).toBe("summary_large_image");
+  expect(await page.locator('link[rel="manifest"]').count()).toBe(1);
+  expect(await page.locator('link[rel="icon"]').count()).toBeGreaterThan(0);
+
+  const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+  const graph = blocks.flatMap((text) => JSON.parse(text)) as Array<{ "@type": string; offers?: { price: string }; mainEntity?: { name: string }[] }>;
+  const app = graph.find((node) => node["@type"] === "SoftwareApplication");
+  expect(app?.offers?.price).toBe("0");
+  const faqPage = graph.find((node) => node["@type"] === "FAQPage");
+  const questions: string[] = faqPage?.mainEntity?.map((q) => q.name) ?? [];
+  expect(questions.length).toBeGreaterThanOrEqual(6);
+
+  const faq = page.locator("#faq details summary");
+  await expect(faq).toHaveCount(questions.length);
+  expect((await faq.allTextContents()).map((text) => text.trim())).toEqual(questions);
+  await page.close();
+});
+
+test("open graph image is a 1200x630 PNG", async ({ request, page }) => {
+  await page.goto("/");
+  const src = await page.locator('meta[property="og:image"]').getAttribute("content");
+  const response = await request.get(new URL(src!).pathname + new URL(src!).search);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("image/png");
+  const png = await response.body();
+  expect(png.readUInt32BE(16)).toBe(1200);
+  expect(png.readUInt32BE(20)).toBe(630);
+});
+
+test("web app manifest is installable JSON with icons that load", async ({ request }) => {
+  const response = await request.get("/manifest.webmanifest");
+  expect(response.status()).toBe(200);
+  const manifest = JSON.parse(await response.text());
+  expect(manifest).toMatchObject({ name: expect.any(String), short_name: "ScreenToClean", start_url: "/editor", display: "standalone" });
+  const sizes = manifest.icons.map((icon: { sizes: string }) => icon.sizes);
+  expect(sizes).toEqual(expect.arrayContaining(["192x192", "512x512"]));
+  for (const icon of manifest.icons) {
+    const image = await request.get(icon.src);
+    expect(image.status()).toBe(200);
+    expect(image.headers()["content-type"]).toBe("image/png");
+  }
+});
+
+test("unknown routes show a helpful 404", async ({ page }) => {
+  const response = await page.goto("/does-not-exist");
+  expect(response?.status()).toBe(404);
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator('main a[href="/"]')).toBeVisible();
+  await expect(page.locator('main a[href="/editor"]')).toBeVisible();
 });
