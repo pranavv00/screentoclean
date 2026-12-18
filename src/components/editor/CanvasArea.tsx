@@ -8,7 +8,7 @@ import { zoomAt } from "@/lib/clip";
 import Viewport from "./Viewport";
 import { UploadCloud, ZoomIn } from "lucide-react";
 import { generateMotionZoomKeyframes, zoomToTransform } from "@/lib/autoZoom";
-import { FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind } from "@/lib/composition";
+import { DEVICE_ASPECT, FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind, shadowColor } from "@/lib/composition";
 
 export default function CanvasArea({
   image,
@@ -207,14 +207,11 @@ export default function CanvasArea({
   const browserFrame = frameKind(frameStyle);
   const palette = frameColors(frameStyle);
   // Calculate dynamic background style
+  // The export keeps alpha for transparent and image backgrounds, so the preview shows a checkerboard under both.
   const bgStyle =
-    backgroundType === "transparent"
-      ? {
-          background: "repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px",
-        }
-      : backgroundType === "image"
-        ? { background: "#000" }
-        : { background: backgroundValue };
+    backgroundType === "transparent" || backgroundType === "image"
+      ? { background: "repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px" }
+      : { background: backgroundValue };
   const titleBar = frameTitle.trim() && (
     <span
       className="absolute inset-x-0 top-0 mx-auto h-8 w-1/2 truncate text-center leading-8 pointer-events-none"
@@ -247,7 +244,13 @@ export default function CanvasArea({
   const ratio =
     aspectRatio === "auto" ? (deviceMockup === "none" ? null : "16/9") : aspectRatio.replace("custom:", "");
   const header = browserFrame === "arc" ? 40 : browserFrame === "none" ? 0 : 32;
-  const pad = image ? `min(${padding}px, 18cqw, 18cqh)` : "0px";
+  // Cap padding at 18% of the canvas box itself, so a wide, short canvas (X header on a phone) keeps room for
+  // the screenshot. Without a fixed ratio the box size depends on the padding, so cap against the stage instead.
+  const pad = !image
+    ? "0px"
+    : ratio
+      ? `min(${padding}px, 0.18 * min(100cqw, 100cqh * (${ratio})), 0.18 * min(100cqw / (${ratio}), 100cqh))`
+      : `min(${padding}px, 18cqw, 18cqh)`;
   const mediaRatio = source.width / source.height;
   const size = !image
     ? { width: "100%", height: "100%" }
@@ -264,30 +267,17 @@ export default function CanvasArea({
         : { width: "100%", height: "100%" };
 
   const getDeviceStyles = (): React.CSSProperties => {
-    if (deviceMockup === "iphone") {
+    if (deviceMockup === "iphone" || deviceMockup === "ipad") {
+      // CSS form of fitAspect over #screenshot-preview's content box, so the export draws the same device box.
+      const aspect = DEVICE_ASPECT[deviceMockup];
       return {
-        aspectRatio: "9/19",
-        height: "100%",
-        maxHeight: "100%",
-        maxWidth: "100%",
-        border: "10px solid #16161a",
-        borderRadius: "36px",
+        aspectRatio: `${aspect}`,
+        width: `min(100cqw, 100cqh * ${aspect})`,
+        height: "auto",
+        border: deviceMockup === "iphone" ? "10px solid #16161a" : "18px solid #1e1e24",
+        borderRadius: deviceMockup === "iphone" ? "36px" : "20px",
         backgroundColor: "#000",
         boxSizing: "border-box",
-        width: "auto",
-      };
-    }
-    if (deviceMockup === "ipad") {
-      return {
-        aspectRatio: "3/4",
-        height: "100%",
-        maxHeight: "100%",
-        maxWidth: "100%",
-        border: "18px solid #1e1e24",
-        borderRadius: "20px",
-        backgroundColor: "#000",
-        boxSizing: "border-box",
-        width: "auto",
       };
     }
     if (deviceMockup === "two-iphones") {
@@ -383,6 +373,8 @@ export default function CanvasArea({
             ...bgStyle,
             padding: pad,
             ...size,
+            // Device mockups size themselves against this box's content area.
+            ...(isMockup && { containerType: "size" }),
           }}
         >
           {backgroundType === "image" && (
@@ -431,7 +423,7 @@ export default function CanvasArea({
               <div
                 className="absolute h-[90%] aspect-[9/19] rounded-[36px] border-[8px] border-[#16161a] bg-black overflow-hidden transition-all duration-500 origin-center translate-x-[-55%] translate-y-[4%] scale-[0.88] opacity-80"
                 style={{
-                  boxShadow: `0px 10px ${shadow / 2}px rgba(0,0,0,0.5)`,
+                  boxShadow: `0px ${shadowStyle.offsetY / 2}px ${shadow / 2}px ${shadowColor(shadowStyle)}`,
                 }}
               >
                 {/* Notch */}
@@ -460,7 +452,7 @@ export default function CanvasArea({
               <div
                 className="absolute h-[90%] aspect-[9/19] rounded-[36px] border-[8px] border-[#16161a] bg-black overflow-hidden transition-all duration-500 origin-center translate-x-[55%] translate-y-[-4%] scale-[1] z-10"
                 style={{
-                  boxShadow: `0px 20px ${shadow}px rgba(0,0,0,0.6)`,
+                  boxShadow: `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowColor(shadowStyle)}`,
                 }}
               >
                 {/* Notch */}
@@ -489,10 +481,7 @@ export default function CanvasArea({
               ref={containerRef}
               className={`relative will-change-transform`}
               style={{
-                boxShadow:
-                  deviceMockup !== "none"
-                    ? "none"
-                    : `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowStyle.color}80`,
+                boxShadow: `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowColor(shadowStyle)}`,
                 overflow: "hidden",
                 maxWidth: "100%",
                 ...getDeviceStyles(),

@@ -13,7 +13,17 @@ import type {
   CardTransform,
   Watermark,
 } from "@/store/useEditorStore";
-import { FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind } from "./composition";
+import {
+  DEVICE_ASPECT,
+  FRAME_FONT,
+  WATERMARK_FONT,
+  WATERMARK_MARGIN,
+  fitAspect,
+  frameColors,
+  frameKind,
+  hasShadow,
+  shadowColor,
+} from "./composition";
 
 interface Composition {
   includeAudio: boolean;
@@ -208,6 +218,14 @@ function strokeInset(ctx: CanvasRenderingContext2D, border: Border, scale: numbe
   ctx.restore();
 }
 
+/** Canvas equivalent of CSS `text-overflow: ellipsis`: cut at a character so the text plus "…" fits. */
+function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  const chars = Array.from(text);
+  while (chars.length && ctx.measureText(chars.join("") + "…").width > maxWidth) chars.pop();
+  return chars.join("") + "…";
+}
+
 /**
  * Draw a single composed frame (without overlays) onto the off-screen canvas.
  */
@@ -296,18 +314,7 @@ function drawScene(
 
   // 5) Render mockups or normal video
   if (deviceMockup === "iphone") {
-    // iPhone aspect ratio is ~9/19
-    const phoneAspectRatio = 9 / 19;
-    let phoneW = contentW;
-    let phoneH = contentH;
-
-    if (contentW / contentH > phoneAspectRatio) {
-      phoneH = contentH;
-      phoneW = phoneH * phoneAspectRatio;
-    } else {
-      phoneW = contentW;
-      phoneH = phoneW / phoneAspectRatio;
-    }
+    const { width: phoneW, height: phoneH } = fitAspect(contentW, contentH, DEVICE_ASPECT.iphone);
 
     const phoneX = contentX + (contentW - phoneW) / 2;
     const phoneY = contentY + (contentH - phoneH) / 2;
@@ -315,11 +322,11 @@ function drawScene(
     const r = 36 * scale;
 
     // shadow
-    if (shadow > 0) {
+    if (hasShadow(shadow, shadowStyle)) {
       ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.5)";
+      ctx.shadowColor = shadowColor(shadowStyle);
       ctx.shadowBlur = shadow * scale;
-      ctx.shadowOffsetY = 15 * scale;
+      ctx.shadowOffsetY = shadowStyle.offsetY * scale;
       ctx.fillStyle = "#080808";
       drawRoundedRect(ctx, phoneX, phoneY, phoneW, phoneH, r);
       ctx.fill();
@@ -362,17 +369,7 @@ function drawScene(
     drawRoundedRect(ctx, indX, indY, indW, indH, 1.5 * scale);
     ctx.fill();
   } else if (deviceMockup === "ipad") {
-    const ipadAspectRatio = 3 / 4;
-    let phoneW = contentW;
-    let phoneH = contentH;
-
-    if (contentW / contentH > ipadAspectRatio) {
-      phoneH = contentH;
-      phoneW = phoneH * ipadAspectRatio;
-    } else {
-      phoneW = contentW;
-      phoneH = phoneW / ipadAspectRatio;
-    }
+    const { width: phoneW, height: phoneH } = fitAspect(contentW, contentH, DEVICE_ASPECT.ipad);
 
     const phoneX = contentX + (contentW - phoneW) / 2;
     const phoneY = contentY + (contentH - phoneH) / 2;
@@ -380,11 +377,11 @@ function drawScene(
     const r = 20 * scale;
 
     // shadow
-    if (shadow > 0) {
+    if (hasShadow(shadow, shadowStyle)) {
       ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.5)";
+      ctx.shadowColor = shadowColor(shadowStyle);
       ctx.shadowBlur = shadow * scale;
-      ctx.shadowOffsetY = 15 * scale;
+      ctx.shadowOffsetY = shadowStyle.offsetY * scale;
       ctx.fillStyle = "#080808";
       drawRoundedRect(ctx, phoneX, phoneY, phoneW, phoneH, r);
       ctx.fill();
@@ -437,9 +434,11 @@ function drawScene(
 
       // Shadow
       ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.6)";
-      ctx.shadowBlur = (isFront ? shadow : shadow / 2) * scale;
-      ctx.shadowOffsetY = (isFront ? 20 : 10) * scale * factor;
+      if (hasShadow(shadow, shadowStyle)) {
+        ctx.shadowColor = shadowColor(shadowStyle);
+        ctx.shadowBlur = (isFront ? shadow : shadow / 2) * scale * factor;
+        ctx.shadowOffsetY = (isFront ? 1 : 0.5) * shadowStyle.offsetY * scale * factor;
+      }
       ctx.fillStyle = "#080808";
       drawRoundedRect(ctx, x, y, w, h, r);
       ctx.fill();
@@ -498,12 +497,12 @@ function drawScene(
     if (browserFrame === "arc") frameHeaderHeight = 40 * scale;
 
     const r = rounded * scale;
-    if (shadow > 0) {
+    if (hasShadow(shadow, shadowStyle)) {
       // Canvas shadows ignore the current transform; CSS box-shadow rotates and scales with the card.
       const { scale: k, rotate } = opts.transform;
       const angle = (rotate * Math.PI) / 180;
       const offset = shadowStyle.offsetY * scale * k;
-      ctx.shadowColor = shadowStyle.color + "80";
+      ctx.shadowColor = shadowColor(shadowStyle);
       ctx.shadowBlur = shadow * scale * k;
       ctx.shadowOffsetX = -Math.sin(angle) * offset;
       ctx.shadowOffsetY = Math.cos(angle) * offset;
@@ -637,10 +636,9 @@ function drawScene(
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(
-          opts.frameTitle,
+          ellipsize(ctx, opts.frameTitle, contentW * 0.5),
           contentX + contentW / 2,
           contentY + frameHeaderHeight / 2,
-          contentW * 0.5,
         );
         ctx.restore();
       }

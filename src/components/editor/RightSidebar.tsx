@@ -61,15 +61,21 @@ export function shuffleStyle() {
   });
 }
 
+/** Reads the builder's controls back out of the current background, falling back to the builder defaults. */
+function parseGradient(background: string) {
+  const colors = background.startsWith("linear-gradient") ? background.match(/#[0-9a-f]{6}\b/gi) : null;
+  const angle = background.startsWith("linear-gradient") ? /\((-?\d+(?:\.\d+)?)deg/.exec(background) : null;
+  return {
+    from: colors?.[0] ?? "#6a11cb",
+    to: colors?.at(-1) ?? "#2575fc",
+    angle: angle ? Number(angle[1]) : 135,
+  };
+}
+
 function GradientBuilder() {
-  const [from, setFrom] = useState("#6a11cb");
-  const [to, setTo] = useState("#2575fc");
-  const [angle, setAngle] = useState(135);
+  const { from, to, angle } = parseGradient(useEditorStore((state) => state.backgroundValue));
   const apply = (next: { from?: string; to?: string; angle?: number }) => {
     const value = { from, to, angle, ...next };
-    setFrom(value.from);
-    setTo(value.to);
-    setAngle(value.angle);
     useEditorStore
       .getState()
       .setBackgroundValue(`linear-gradient(${value.angle}deg, ${value.from} 0%, ${value.to} 100%)`);
@@ -323,6 +329,7 @@ function MyPresets() {
             onClick={() => {
               const video = useEditorStore.getState().isVideo;
               useEditorStore.setState({
+                deviceMockup: "none",
                 ...preset.style,
                 ...(video ? { aspectRatio: "auto" as const } : {}),
                 activePresetId: null,

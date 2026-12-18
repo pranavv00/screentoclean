@@ -13,6 +13,7 @@ export function presetStyle(state: EditorState) {
     shadow,
     rounded,
     browserFrame,
+    deviceMockup,
     frameTitle,
     aspectRatio,
     border,
@@ -27,6 +28,7 @@ export function presetStyle(state: EditorState) {
     shadow,
     rounded,
     browserFrame,
+    deviceMockup,
     frameTitle,
     aspectRatio,
     border,
@@ -35,7 +37,12 @@ export function presetStyle(state: EditorState) {
   };
 }
 
-export type MyPreset = { id: string; name: string; style: ReturnType<typeof presetStyle> };
+/** Presets saved before deviceMockup was stored have no mockup: frame and mockup are exclusive. */
+export type MyPreset = {
+  id: string;
+  name: string;
+  style: Omit<ReturnType<typeof presetStyle>, "deviceMockup"> & Partial<Pick<EditorState, "deviceMockup">>;
+};
 
 export function readMyPresets(): MyPreset[] {
   try {

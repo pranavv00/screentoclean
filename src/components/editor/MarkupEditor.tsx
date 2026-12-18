@@ -138,6 +138,7 @@ export default function MarkupEditor({
     <dialog
       className="markup"
       ref={dialog}
+      tabIndex={-1}
       aria-label="Edit screenshot"
       onClose={close}
       onCancel={(event) => {
@@ -437,6 +438,8 @@ export default function MarkupEditor({
                   onClick={() => {
                     commit(layers.filter((item) => item !== layer));
                     select(-1);
+                    // This button unmounts with the layer; keep focus in the dialog so ⌘/Ctrl Z still reaches it.
+                    dialog.current?.focus();
                   }}
                 >
                   <Trash2 />

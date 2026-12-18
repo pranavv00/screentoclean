@@ -62,7 +62,10 @@ export function inside(layer: Layer, point: Point, tolerance: number) {
     return Math.hypot(p.x - x - t * w, p.y - y - t * h) <= tolerance + layer.stroke / 2;
   }
   const { x, y, w, h } = bounds(layer);
-  if (layer.kind === "Ellipse" || layer.kind === "Step" || layer.kind === "Magnifier")
+  // The magnifier draws a circle of the box's shorter side, not an ellipse filling the box.
+  if (layer.kind === "Magnifier")
+    return Math.hypot(p.x - x - w / 2, p.y - y - h / 2) <= Math.min(w, h) / 2 + tolerance;
+  if (layer.kind === "Ellipse" || layer.kind === "Step")
     return Math.hypot((p.x - x - w / 2) / (w / 2 + tolerance), (p.y - y - h / 2) / (h / 2 + tolerance)) <= 1;
   return p.x >= x - tolerance && p.y >= y - tolerance && p.x <= x + w + tolerance && p.y <= y + h + tolerance;
 }

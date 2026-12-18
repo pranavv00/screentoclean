@@ -82,7 +82,7 @@ export default function CodeSnippet({ close }: { close: () => void }) {
     dismiss();
   }
 
-  const field = "bg-panel border border-panel-border rounded-md p-1.5";
+  const field = "bg-panel border border-panel-border rounded-md p-1.5 w-full min-w-0";
   return (
     <dialog
       className="studio-commands library code-snippet"
@@ -124,7 +124,7 @@ export default function CodeSnippet({ close }: { close: () => void }) {
             />
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="grid gap-1">
+            <label className="grid gap-1 min-w-0">
               <span className="text-muted">Language</span>
               <select
                 className={field}
@@ -138,7 +138,7 @@ export default function CodeSnippet({ close }: { close: () => void }) {
                 ))}
               </select>
             </label>
-            <label className="grid gap-1">
+            <label className="grid gap-1 min-w-0">
               <span className="text-muted">Theme</span>
               <select
                 className={field}
