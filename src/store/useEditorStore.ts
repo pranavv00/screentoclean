@@ -9,6 +9,10 @@ export type AspectRatio = `custom:${number}/${number}` | "auto" | "1/1" | "16/9"
 export type ExportFormat = "png" | "jpeg" | "webp";
 export type DeviceMockup = "none" | "iphone" | "ipad" | "two-iphones";
 export type AnimationStyle = "none" | "float" | "slide-in" | "3d-tilt" | "rotate";
+export type WatermarkPosition = "tl" | "tr" | "bl" | "br" | "bc";
+export type Watermark = { text: string; position: WatermarkPosition; color: string; size: number };
+export type Border = { width: number; color: string };
+export type ShadowStyle = { color: string; offsetY: number };
 
 interface EditorState {
   clip: Clip;
@@ -27,6 +31,15 @@ interface EditorState {
 
   rounded: number;
   setRounded: (val: number) => void;
+
+  watermark: Watermark | null;
+  setWatermark: (watermark: Watermark | null) => void;
+
+  border: Border;
+  setBorder: (border: Border) => void;
+
+  shadowStyle: ShadowStyle;
+  setShadowStyle: (shadowStyle: ShadowStyle) => void;
 
   backgroundType: BackgroundType;
   setBackgroundType: (type: BackgroundType) => void;
@@ -94,6 +107,8 @@ interface EditorState {
     aspectRatio: AspectRatio;
     deviceMockup?: DeviceMockup;
     activePresetId?: string;
+    border?: Border;
+    shadowStyle?: ShadowStyle;
     animationStyle?: AnimationStyle;
   }) => void;
 }
@@ -135,6 +150,15 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   rounded: 16,
   setRounded: (rounded) => set({ rounded, activePresetId: null }),
+
+  watermark: null,
+  setWatermark: (watermark) => set({ watermark, activePresetId: null }),
+
+  border: { width: 0, color: "#ffffff" },
+  setBorder: (border) => set({ border, activePresetId: null }),
+
+  shadowStyle: { color: "#000000", offsetY: 20 },
+  setShadowStyle: (shadowStyle) => set({ shadowStyle, activePresetId: null }),
 
   backgroundType: "gradient",
   backgroundValue: defaultGradient,
@@ -203,6 +227,8 @@ export const useEditorStore = create<EditorState>((set) => ({
       ...settings,
       deviceMockup: settings.deviceMockup || "none",
       animationStyle: settings.animationStyle || "none",
+      border: settings.border ?? { width: 0, color: "#ffffff" },
+      shadowStyle: settings.shadowStyle ?? { color: "#000000", offsetY: 20 },
     }),
 }));
 

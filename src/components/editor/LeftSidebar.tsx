@@ -23,6 +23,7 @@ import { type AudioSource, startScreenRecording, stopScreenRecording } from "@/l
 import { generateCursorZoomKeyframes } from "@/lib/autoZoom";
 import { CanvasSize, ImageAdjustments } from "./ImageAdjustments";
 import styles from "./Inspector.module.css";
+import { socialSizes } from "@/data/sizes";
 
 const ratios = ["auto", "16/9", "1/1", "4/3", "9/16"] as const;
 const frames = [
@@ -274,6 +275,25 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
               </button>
             ))}
           </div>
+        )}
+        {!isVideo && (
+          <label className={styles.row} style={{ marginTop: 8 }}>
+            Sizes
+            <select
+              aria-label="Social size"
+              value={socialSizes.some((size) => size.ratio === aspectRatio) ? aspectRatio : ""}
+              onChange={(event) => {
+                if (event.target.value) setAspectRatio(event.target.value as typeof aspectRatio);
+              }}
+            >
+              <option value="">Choose a size…</option>
+              {socialSizes.map(({ name, ratio }) => (
+                <option key={ratio} value={ratio}>
+                  {name} · {ratio.slice(7).replace("/", "×")}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         {!isVideo && <CanvasSize />}
       </section>
