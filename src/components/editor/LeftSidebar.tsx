@@ -19,7 +19,11 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { useEditorStore, type WatermarkPosition } from "@/store/useEditorStore";
-import { type AudioSource, startScreenRecording, stopScreenRecording } from "@/lib/screenRecorder";
+import {
+  type AudioSource,
+  startScreenRecording,
+  stopScreenRecording,
+} from "@/lib/screenRecorder";
 import { generateCursorZoomKeyframes } from "@/lib/autoZoom";
 import { CanvasSize, ImageAdjustments } from "./ImageAdjustments";
 import styles from "./Inspector.module.css";
@@ -78,7 +82,8 @@ function Adjustment({ field, label, max, onChange }: AdjustmentProps) {
           onChange={(event) => {
             const number = event.currentTarget.valueAsNumber;
             setBlank(Number.isNaN(number));
-            if (Number.isFinite(number)) onChange(Math.max(0, Math.min(max, Math.round(number))));
+            if (Number.isFinite(number))
+              onChange(Math.max(0, Math.min(max, Math.round(number))));
           }}
         />
       </div>
@@ -112,7 +117,10 @@ function Capture() {
       return;
     }
 
-    if (!navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder?.isTypeSupported?.("video/webm")) {
+    if (
+      !navigator.mediaDevices?.getDisplayMedia ||
+      !window.MediaRecorder?.isTypeSupported?.("video/webm")
+    ) {
       setError(
         "Screen capture requires a secure page and a browser that can record WebM. You can still import a video.",
       );
@@ -125,7 +133,9 @@ function Capture() {
     await startScreenRecording({
       audio,
       onStorageError() {
-        setError("Recording available in this tab only. Export it before closing.");
+        setError(
+          "Recording available in this tab only. Export it before closing.",
+        );
       },
       onStart() {
         editor.setIsScreenRecording(true);
@@ -164,7 +174,11 @@ function Capture() {
         disabled={waiting || (exporting && !recording)}
         onClick={toggle}
       >
-        {recording ? <Square size={14} fill="currentColor" /> : <Video size={16} />}
+        {recording ? (
+          <Square size={14} fill="currentColor" />
+        ) : (
+          <Video size={16} />
+        )}
         {recording
           ? waiting
             ? "Finishing recording…"
@@ -210,22 +224,36 @@ function Playback() {
     <section>
       <h2>Playback</h2>
       <p className="mb-2">
-        {videoMuted ? "Unmute to include audio in export." : "Export includes source audio if present."}
+        {videoMuted
+          ? "Unmute to include audio in export."
+          : "Export includes source audio if present."}
       </p>
       <div className={styles.grid}>
-        <button onClick={() => setVideoPlaying(!videoPlaying)} title={videoPlaying ? "Pause" : "Play"}>
+        <button
+          onClick={() => setVideoPlaying(!videoPlaying)}
+          title={videoPlaying ? "Pause" : "Play"}
+        >
           {videoPlaying ? <Pause /> : <Play />}
         </button>
-        <button onClick={() => setVideoMuted(!videoMuted)} title={videoMuted ? "Unmute" : "Mute"}>
+        <button
+          onClick={() => setVideoMuted(!videoMuted)}
+          title={videoMuted ? "Unmute" : "Mute"}
+        >
           {videoMuted ? <VolumeX /> : <Volume2 />}
         </button>
-        <button onClick={() => setVideoLoop(!videoLoop)} title="Loop" aria-pressed={videoLoop}>
+        <button
+          onClick={() => setVideoLoop(!videoLoop)}
+          title="Loop"
+          aria-pressed={videoLoop}
+        >
           <Repeat />
         </button>
         <button
           className="col-span-3"
           aria-pressed={autoZoomEnabled}
-          disabled={!!clip.points.length || isAnalyzingZoom || !autoZoomKeyframes.length}
+          disabled={
+            !!clip.points.length || isAnalyzingZoom || !autoZoomKeyframes.length
+          }
           onClick={() => setAutoZoomEnabled(!autoZoomEnabled)}
           title="Zoom follows estimated motion or cursor events captured on this page"
         >
@@ -257,8 +285,14 @@ function StyleDetails() {
   const shadowStyle = useEditorStore((state) => state.shadowStyle);
   const deviceMockup = useEditorStore((state) => state.deviceMockup);
   const { setWatermark, setBorder, setShadowStyle } = useEditorStore.getState();
-  const mark = watermark ?? { text: "", position: "br" as const, color: "#ffffff", size: 18 };
-  const updateMark = (next: Partial<typeof mark>) => setWatermark({ ...mark, ...next });
+  const mark = watermark ?? {
+    text: "",
+    position: "br" as const,
+    color: "#ffffff",
+    size: 18,
+  };
+  const updateMark = (next: Partial<typeof mark>) =>
+    setWatermark({ ...mark, ...next });
 
   return (
     <>
@@ -270,7 +304,9 @@ function StyleDetails() {
             type="color"
             aria-label="Shadow color"
             value={shadowStyle.color}
-            onChange={(event) => setShadowStyle({ ...shadowStyle, color: event.target.value })}
+            onChange={(event) =>
+              setShadowStyle({ ...shadowStyle, color: event.target.value })
+            }
           />
         </label>
         <label className="block">
@@ -282,7 +318,12 @@ function StyleDetails() {
             max={80}
             className="block w-full"
             value={shadowStyle.offsetY}
-            onChange={(event) => setShadowStyle({ ...shadowStyle, offsetY: event.currentTarget.valueAsNumber })}
+            onChange={(event) =>
+              setShadowStyle({
+                ...shadowStyle,
+                offsetY: event.currentTarget.valueAsNumber,
+              })
+            }
           />
         </label>
       </section>
@@ -295,7 +336,9 @@ function StyleDetails() {
               type="color"
               aria-label="Border color"
               value={border.color}
-              onChange={(event) => setBorder({ ...border, color: event.target.value })}
+              onChange={(event) =>
+                setBorder({ ...border, color: event.target.value })
+              }
             />
           </label>
           <label className="block">
@@ -307,7 +350,12 @@ function StyleDetails() {
               max={24}
               className="block w-full"
               value={border.width}
-              onChange={(event) => setBorder({ ...border, width: event.currentTarget.valueAsNumber })}
+              onChange={(event) =>
+                setBorder({
+                  ...border,
+                  width: event.currentTarget.valueAsNumber,
+                })
+              }
             />
           </label>
         </section>
@@ -328,7 +376,9 @@ function StyleDetails() {
           <select
             aria-label="Watermark position"
             value={mark.position}
-            onChange={(event) => updateMark({ position: event.target.value as WatermarkPosition })}
+            onChange={(event) =>
+              updateMark({ position: event.target.value as WatermarkPosition })
+            }
           >
             {positions.map(([id, label]) => (
               <option key={id} value={id}>
@@ -355,7 +405,9 @@ function StyleDetails() {
             max={64}
             className="block w-full"
             value={mark.size}
-            onChange={(event) => updateMark({ size: event.currentTarget.valueAsNumber })}
+            onChange={(event) =>
+              updateMark({ size: event.currentTarget.valueAsNumber })
+            }
           />
         </label>
       </section>
@@ -371,15 +423,28 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
   const deviceMockup = useEditorStore((state) => state.deviceMockup);
   const frameTitle = useEditorStore((state) => state.frameTitle);
   const isVideo = useEditorStore((state) => state.isVideo);
-  const { setPadding, setShadow, setRounded, setBrowserFrame, setAspectRatio, setDeviceMockup } =
-    useEditorStore.getState();
+  const {
+    setPadding,
+    setShadow,
+    setRounded,
+    setBrowserFrame,
+    setAspectRatio,
+    setDeviceMockup,
+  } = useEditorStore.getState();
 
   return (
-    <aside aria-label="Adjustments" className={`${styles.panel} ${styles.left}`}>
+    <aside
+      aria-label="Adjustments"
+      className={`${styles.panel} ${styles.left}`}
+    >
       <Capture />
       {image && !isVideo && (
         <section>
-          <button disabled={isScreenRecording} className="w-full" onClick={edit}>
+          <button
+            disabled={isScreenRecording}
+            className="w-full"
+            onClick={edit}
+          >
             Crop, annotate &amp; redact
           </button>
           <ImageAdjustments />
@@ -393,7 +458,11 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
         ) : (
           <div className={styles.ratios}>
             {ratios.map((ratio) => (
-              <button key={ratio} onClick={() => setAspectRatio(ratio)} aria-pressed={aspectRatio === ratio}>
+              <button
+                key={ratio}
+                onClick={() => setAspectRatio(ratio)}
+                aria-pressed={aspectRatio === ratio}
+              >
                 {ratio === "auto" ? "Auto" : ratio.replace("/", ":")}
               </button>
             ))}
@@ -404,9 +473,14 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
             Sizes
             <select
               aria-label="Social size"
-              value={socialSizes.some((size) => size.ratio === aspectRatio) ? aspectRatio : ""}
+              value={
+                socialSizes.some((size) => size.ratio === aspectRatio)
+                  ? aspectRatio
+                  : ""
+              }
               onChange={(event) => {
-                if (event.target.value) setAspectRatio(event.target.value as typeof aspectRatio);
+                if (event.target.value)
+                  setAspectRatio(event.target.value as typeof aspectRatio);
               }}
             >
               <option value="">Choose a size…</option>
@@ -424,10 +498,25 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
         <h2 className={styles.row}>
           Layout <span>px</span>
         </h2>
-        <Adjustment field="padding" label="Padding" max={120} onChange={setPadding} />
-        <Adjustment field="shadow" label="Shadow Blur" max={100} onChange={setShadow} />
+        <Adjustment
+          field="padding"
+          label="Padding"
+          max={120}
+          onChange={setPadding}
+        />
+        <Adjustment
+          field="shadow"
+          label="Shadow Blur"
+          max={100}
+          onChange={setShadow}
+        />
         {deviceMockup === "none" && (
-          <Adjustment field="rounded" label="Roundness" max={40} onChange={setRounded} />
+          <Adjustment
+            field="rounded"
+            label="Roundness"
+            max={40}
+            onChange={setRounded}
+          />
         )}
       </section>
       <section>
@@ -453,7 +542,9 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
             className="mt-2 w-full"
             maxLength={120}
             value={frameTitle}
-            onChange={(event) => useEditorStore.getState().setFrameTitle(event.target.value)}
+            onChange={(event) =>
+              useEditorStore.getState().setFrameTitle(event.target.value)
+            }
           />
         )}
       </section>

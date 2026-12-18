@@ -1,7 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { Check, LayoutTemplate, Palette, Shuffle } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, LayoutTemplate, Palette, Shuffle, Trash2 } from "lucide-react";
+import {
+  presetStyle,
+  readMyPresets,
+  writeMyPresets,
+  type MyPreset,
+} from "@/lib/myPresets";
 import { useEditorStore } from "@/store/useEditorStore";
 import { backgroundCategories, backgroundPresets } from "@/data/backgrounds";
 import { masterPresets } from "@/data/presets";
@@ -25,7 +31,9 @@ const colors = [
     "#48dbfb",
     "#ff9ff3",
     "#54a0ff",
-    ...backgroundPresets.filter((bg) => bg.value.startsWith("#")).map((bg) => bg.value),
+    ...backgroundPresets
+      .filter((bg) => bg.value.startsWith("#"))
+      .map((bg) => bg.value),
   ]),
 ];
 
@@ -46,7 +54,8 @@ function Swatch({ name, value }: { name: string; value: string }) {
   );
 }
 
-const pick = <T,>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)];
+const pick = <T,>(items: readonly T[]) =>
+  items[Math.floor(Math.random() * items.length)];
 
 export function shuffleStyle() {
   useEditorStore.setState({
@@ -70,7 +79,9 @@ function GradientBuilder() {
     setAngle(value.angle);
     useEditorStore
       .getState()
-      .setBackgroundValue(`linear-gradient(${value.angle}deg, ${value.from} 0%, ${value.to} 100%)`);
+      .setBackgroundValue(
+        `linear-gradient(${value.angle}deg, ${value.from} 0%, ${value.to} 100%)`,
+      );
   };
   return (
     <details className={styles.transforms}>
@@ -102,10 +113,34 @@ function GradientBuilder() {
           max={360}
           value={angle}
           className="block w-full"
-          onChange={(event) => apply({ angle: event.currentTarget.valueAsNumber })}
+          onChange={(event) =>
+            apply({ angle: event.currentTarget.valueAsNumber })
+          }
         />
       </label>
     </details>
+  );
+}
+
+function ImageBackground() {
+  const blur = useEditorStore((state) => state.backgroundBlur);
+  return (
+    <label className="block">
+      Blur · {blur}px
+      <input
+        type="range"
+        aria-label="Background blur"
+        min={0}
+        max={40}
+        className="block w-full"
+        value={blur}
+        onChange={(event) =>
+          useEditorStore
+            .getState()
+            .setBackgroundBlur(event.currentTarget.valueAsNumber)
+        }
+      />
+    </label>
   );
 }
 
@@ -113,6 +148,8 @@ function Backgrounds() {
   const type = useEditorStore((state) => state.backgroundType);
   const color = useEditorStore((state) => state.backgroundValue);
   const [category, setCategory] = useState("all");
+  const [error, setError] = useState("");
+  const upload = useRef<HTMLInputElement>(null);
 
   return (
     <section>
@@ -126,12 +163,48 @@ function Backgrounds() {
             {option}
           </button>
         ))}
+        <button
+          aria-pressed={type === "image"}
+          onClick={() => upload.current?.click()}
+        >
+          image
+        </button>
       </div>
+      <input
+        ref={upload}
+        type="file"
+        hidden
+        accept="image/png,image/jpeg,image/webp,image/avif"
+        aria-label="Background image file"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file) return;
+          if (file.size > 8_000_000)
+            return setError("Choose an image under 8 MB.");
+          const reader = new FileReader();
+          reader.onload = () => {
+            setError("");
+            useEditorStore.setState({
+              backgroundType: "image",
+              backgroundValue: String(reader.result),
+              activePresetId: null,
+            });
+          };
+          reader.onerror = () => setError("This image could not be read.");
+          reader.readAsDataURL(file);
+        }}
+      />
+      {error && <p role="alert">{error}</p>}
+      {type === "image" && <ImageBackground />}
       {type === "gradient" && (
         <>
           <label className={styles.row}>
             Collection
-            <select value={category} onChange={(event) => setCategory(event.target.value)}>
+            <select
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+            >
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
                   {cat.label}
@@ -156,7 +229,9 @@ function Backgrounds() {
               type="color"
               aria-label="Background color"
               value={color}
-              onChange={(event) => useEditorStore.getState().setBackgroundValue(event.target.value)}
+              onChange={(event) =>
+                useEditorStore.getState().setBackgroundValue(event.target.value)
+              }
             />
             <span className="uppercase font-mono">{color}</span>
           </label>
@@ -167,7 +242,98 @@ function Backgrounds() {
           </div>
         </>
       )}
-      {type === "transparent" && <p>Export as PNG to keep the background transparent.</p>}
+      {type === "transparent" && (
+        <p>Export as PNG to keep the background transparent.</p>
+      )}
+    </section>
+  );
+}
+
+function MyPresets() {
+  // Mounted only after the user opens the Presets tab, so reading localStorage here never runs on the server.
+  const [presets, setPresets] = useState<MyPreset[]>(readMyPresets);
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const save = (next: MyPreset[]) => {
+    try {
+      writeMyPresets(next);
+      setPresets(next);
+      setError("");
+    } catch {
+      setError(
+        "Browser storage is full. Delete a preset or use a smaller background image.",
+      );
+    }
+  };
+
+  return (
+    <section className={styles.presets}>
+      <h2>My presets</h2>
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const label = name.trim() || `Preset ${presets.length + 1}`;
+          save([
+            ...presets,
+            {
+              id: crypto.randomUUID(),
+              name: label,
+              style: presetStyle(useEditorStore.getState()),
+            },
+          ]);
+          setName("");
+        }}
+      >
+        <input
+          type="text"
+          aria-label="Preset name"
+          placeholder="Name this style"
+          maxLength={40}
+          className="min-w-0 flex-1"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <button type="submit" className="px-2">
+          Save style
+        </button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {presets.map((preset) => (
+        <div key={preset.id} className="flex gap-2">
+          <button
+            className="flex-1"
+            onClick={() => {
+              const video = useEditorStore.getState().isVideo;
+              useEditorStore.setState({
+                ...preset.style,
+                ...(video ? { aspectRatio: "auto" as const } : {}),
+                activePresetId: null,
+              });
+            }}
+          >
+            <span
+              className={styles.thumbnail}
+              style={{
+                background: preset.style.backgroundValue.startsWith("data:")
+                  ? "#444"
+                  : preset.style.backgroundValue,
+              }}
+            />
+            <span>{preset.name}</span>
+          </button>
+          <button
+            aria-label={`Delete ${preset.name}`}
+            title="Delete preset"
+            className="px-2"
+            onClick={() =>
+              save(presets.filter((item) => item.id !== preset.id))
+            }
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      ))}
     </section>
   );
 }
@@ -195,11 +361,16 @@ function Presets() {
             });
           }}
         >
-          <span className={styles.thumbnail} style={{ background: settings.backgroundValue }} />
+          <span
+            className={styles.thumbnail}
+            style={{ background: settings.backgroundValue }}
+          />
           <span>
             {name}
             <small>
-              {video || settings.aspectRatio === "auto" ? "Auto" : settings.aspectRatio.replace("/", ":")}
+              {video || settings.aspectRatio === "auto"
+                ? "Auto"
+                : settings.aspectRatio.replace("/", ":")}
               {" · "}
               {settings.padding}px padding
             </small>
@@ -215,7 +386,10 @@ export default function RightSidebar() {
   const [presets, setPresets] = useState(false);
 
   return (
-    <aside aria-label="Backgrounds and presets" className={`${styles.panel} ${styles.right}`}>
+    <aside
+      aria-label="Backgrounds and presets"
+      className={`${styles.panel} ${styles.right}`}
+    >
       <section className={styles.tabs}>
         <button aria-pressed={!presets} onClick={() => setPresets(false)}>
           <Palette /> Backgrounds
@@ -225,11 +399,22 @@ export default function RightSidebar() {
         </button>
       </section>
       <section>
-        <button className="w-full" title="Random background, padding, shadow and roundness" onClick={shuffleStyle}>
+        <button
+          className="w-full"
+          title="Random background, padding, shadow and roundness"
+          onClick={shuffleStyle}
+        >
           <Shuffle size={14} /> Shuffle style
         </button>
       </section>
-      {presets ? <Presets /> : <Backgrounds />}
+      {presets ? (
+        <>
+          <MyPresets />
+          <Presets />
+        </>
+      ) : (
+        <Backgrounds />
+      )}
     </aside>
   );
 }

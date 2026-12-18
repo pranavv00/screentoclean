@@ -8,7 +8,13 @@ import { zoomAt } from "@/lib/clip";
 import Viewport from "./Viewport";
 import { UploadCloud, ZoomIn } from "lucide-react";
 import { generateMotionZoomKeyframes, zoomToTransform } from "@/lib/autoZoom";
-import { FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind } from "@/lib/composition";
+import {
+  FRAME_FONT,
+  WATERMARK_FONT,
+  WATERMARK_MARGIN,
+  frameColors,
+  frameKind,
+} from "@/lib/composition";
 
 export default function CanvasArea({
   image,
@@ -61,8 +67,15 @@ export default function CanvasArea({
         setError("Finish recording or exporting before importing media.");
         return;
       }
-      if (!file || !/^(image\/(png|jpeg|webp|gif|avif|bmp)|video\/(webm|mp4|quicktime))$/.test(file.type)) {
-        setError("Choose a single PNG, JPG, WebP, GIF, AVIF, BMP, MP4, MOV or WebM file.");
+      if (
+        !file ||
+        !/^(image\/(png|jpeg|webp|gif|avif|bmp)|video\/(webm|mp4|quicktime))$/.test(
+          file.type,
+        )
+      ) {
+        setError(
+          "Choose a single PNG, JPG, WebP, GIF, AVIF, BMP, MP4, MOV or WebM file.",
+        );
         return;
       }
       const url = URL.createObjectURL(file);
@@ -98,7 +111,9 @@ export default function CanvasArea({
       } catch {
         URL.revokeObjectURL(url);
         if (current === importing.current)
-          setError("This browser could not open the file. Try a PNG or a compatible MP4.");
+          setError(
+            "This browser could not open the file. Try a PNG or a compatible MP4.",
+          );
       }
     },
     [setImage],
@@ -126,13 +141,23 @@ export default function CanvasArea({
     onDrop,
     noClick: true,
     noKeyboard: true,
-    accept: { "image/*": [], "video/mp4": [".mp4"], "video/quicktime": [".mov"], "video/webm": [".webm"] },
+    accept: {
+      "image/*": [],
+      "video/mp4": [".mp4"],
+      "video/quicktime": [".mov"],
+      "video/webm": [".webm"],
+    },
     multiple: false,
   });
 
   const [source, setSource] = useState({ url: "", width: 0, height: 0 });
   useEffect(() => {
-    if (!image || !isVideo || useEditorStore.getState().autoZoomKeyframes.length) return;
+    if (
+      !image ||
+      !isVideo ||
+      useEditorStore.getState().autoZoomKeyframes.length
+    )
+      return;
     const analyzer = document.createElement("video");
     const controller = new AbortController();
     const { signal } = controller;
@@ -150,7 +175,10 @@ export default function CanvasArea({
           useEditorStore.getState().setAutoZoomEnabled(keyframes.length > 1);
         }
       } catch {
-        if (!signal.aborted) setError("Motion analysis unavailable. You can still export without zoom.");
+        if (!signal.aborted)
+          setError(
+            "Motion analysis unavailable. You can still export without zoom.",
+          );
       } finally {
         if (!signal.aborted) setIsAnalyzingZoom(false);
       }
@@ -171,7 +199,11 @@ export default function CanvasArea({
     if (!video || !container || !isVideo) return;
     let frame = 0;
     const draw = () => {
-      const zoom = zoomAt(clip, autoZoomEnabled ? autoZoomKeyframes : undefined, video.currentTime);
+      const zoom = zoomAt(
+        clip,
+        autoZoomEnabled ? autoZoomKeyframes : undefined,
+        video.currentTime,
+      );
       container.style.transform = zoom ? zoomToTransform(zoom) : "none";
       if (zoom && videoPlaying) frame = requestAnimationFrame(draw);
     };
@@ -185,21 +217,36 @@ export default function CanvasArea({
       video.removeEventListener("seeked", seek);
       cancelAnimationFrame(frame);
     };
-  }, [autoZoomEnabled, autoZoomKeyframes, isVideo, image, deviceMockup, clip, videoPlaying]);
+  }, [
+    autoZoomEnabled,
+    autoZoomKeyframes,
+    isVideo,
+    image,
+    deviceMockup,
+    clip,
+    videoPlaying,
+  ]);
 
   const browserFrame = frameKind(frameStyle);
   const palette = frameColors(frameStyle);
   // Calculate dynamic background style
   const bgStyle =
     backgroundType === "transparent"
-      ? { background: "repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px" }
+      ? {
+          background:
+            "repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px",
+        }
       : backgroundType === "image"
         ? { background: "#000" }
         : { background: backgroundValue };
   const titleBar = frameTitle.trim() && (
     <span
       className="absolute inset-x-0 top-0 mx-auto h-8 w-1/2 truncate text-center leading-8 pointer-events-none"
-      style={{ font: `500 12px ${FRAME_FONT}`, lineHeight: "32px", color: palette.text }}
+      style={{
+        font: `500 12px ${FRAME_FONT}`,
+        lineHeight: "32px",
+        color: palette.text,
+      }}
     >
       {frameTitle}
     </span>
@@ -213,7 +260,9 @@ export default function CanvasArea({
         lineHeight: 1,
         font: `600 ${watermark.size}px ${WATERMARK_FONT}`,
         color: watermark.color,
-        ...(watermark.position[0] === "t" ? { top: WATERMARK_MARGIN } : { bottom: WATERMARK_MARGIN }),
+        ...(watermark.position[0] === "t"
+          ? { top: WATERMARK_MARGIN }
+          : { bottom: WATERMARK_MARGIN }),
         ...(watermark.position[1] === "l"
           ? { left: WATERMARK_MARGIN }
           : watermark.position[1] === "r"
@@ -222,7 +271,11 @@ export default function CanvasArea({
       }
     : null;
   const ratio =
-    aspectRatio === "auto" ? (deviceMockup === "none" ? null : "16/9") : aspectRatio.replace("custom:", "");
+    aspectRatio === "auto"
+      ? deviceMockup === "none"
+        ? null
+        : "16/9"
+      : aspectRatio.replace("custom:", "");
   const header = browserFrame === "arc" ? 40 : browserFrame === "none" ? 0 : 32;
   const pad = image ? `min(${padding}px, 18cqw, 18cqh)` : "0px";
   const mediaRatio = source.width / source.height;
@@ -277,7 +330,10 @@ export default function CanvasArea({
     }
     return {
       borderRadius: `${rounded}px`,
-      backgroundColor: aspectRatio !== "auto" || browserFrame !== "none" ? "#1a1a1a" : "transparent",
+      backgroundColor:
+        aspectRatio !== "auto" || browserFrame !== "none"
+          ? "#1a1a1a"
+          : "transparent",
       width: "100%",
       height: "100%",
       maxWidth: "100%",
@@ -317,33 +373,58 @@ export default function CanvasArea({
       {...getRootProps()}
       onLoadCapture={(event) => {
         const target = event.target;
-        if (target instanceof HTMLImageElement && image && target.closest("#screenshot-preview")) {
-          setSource({ url: image, width: target.naturalWidth, height: target.naturalHeight });
+        if (
+          target instanceof HTMLImageElement &&
+          image &&
+          target.closest("#screenshot-preview")
+        ) {
+          setSource({
+            url: image,
+            width: target.naturalWidth,
+            height: target.naturalHeight,
+          });
         }
       }}
       onLoadedMetadataCapture={(event) => {
         const target = event.target;
         if (target instanceof HTMLVideoElement && image) {
-          setSource({ url: image, width: target.videoWidth, height: target.videoHeight });
+          setSource({
+            url: image,
+            width: target.videoWidth,
+            height: target.videoHeight,
+          });
         }
       }}
       className="stage"
       data-drag={isDragActive}
     >
-      <input {...getInputProps({ id: "media-file", "aria-label": "Media file" })} />
+      <input
+        {...getInputProps({ id: "media-file", "aria-label": "Media file" })}
+      />
       {error && (
-        <div role="alert" className="absolute z-20 top-2 bg-panel rounded-lg p-3 shadow-lg">
+        <div
+          role="alert"
+          className="absolute z-20 top-2 bg-panel rounded-lg p-3 shadow-lg"
+        >
           {error} <button onClick={() => setError("")}>Dismiss</button>
         </div>
       )}
       {isAnalyzingZoom && (
         <div className="absolute top-4 right-4 z-50 bg-black/60 backdrop-blur-md px-4 py-2 rounded-full border border-white/10 flex items-center gap-3">
           <ZoomIn className="w-4 h-4 text-purple-400 animate-pulse" />
-          <span className="text-xs font-medium text-white/80">Analyzing motion...</span>
+          <span className="text-xs font-medium text-white/80">
+            Analyzing motion...
+          </span>
         </div>
       )}
 
-      <Viewport key={image} image={image} compare={!isVideo} preview={preview} replace={open}>
+      <Viewport
+        key={image}
+        image={image}
+        compare={!isVideo}
+        preview={preview}
+        replace={open}
+      >
         <div
           id="screenshot-preview"
           className="relative grid place-items-center shrink-0 overflow-hidden"
@@ -363,7 +444,9 @@ export default function CanvasArea({
                 backgroundImage: `url("${backgroundValue}")`,
                 backgroundSize: "cover",
                 backgroundPosition: "center",
-                filter: backgroundBlur ? `blur(${backgroundBlur}px)` : undefined,
+                filter: backgroundBlur
+                  ? `blur(${backgroundBlur}px)`
+                  : undefined,
               }}
             />
           )}
@@ -376,7 +459,9 @@ export default function CanvasArea({
             <div className="stage-empty">
               <button onClick={open}>
                 <UploadCloud size={36} className="text-accent mb-2" />
-                {isDragActive ? "Drop to import" : "Drag & drop a screenshot or video"}
+                {isDragActive
+                  ? "Drop to import"
+                  : "Drag & drop a screenshot or video"}
                 <small>Click to browse or paste with ⌘ / Ctrl + V</small>
               </button>
               <button
@@ -420,7 +505,11 @@ export default function CanvasArea({
                   />
                 ) : (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={image} alt="Back iPhone screen" className="w-full h-full object-cover" />
+                  <img
+                    src={image}
+                    alt="Back iPhone screen"
+                    className="w-full h-full object-cover"
+                  />
                 )}
               </div>
 
@@ -448,7 +537,11 @@ export default function CanvasArea({
                   />
                 ) : (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={image} alt="Front iPhone screen" className="w-full h-full object-cover" />
+                  <img
+                    src={image}
+                    alt="Front iPhone screen"
+                    className="w-full h-full object-cover"
+                  />
                 )}
               </div>
             </div>
@@ -458,7 +551,9 @@ export default function CanvasArea({
               className={`relative will-change-transform`}
               style={{
                 boxShadow:
-                  deviceMockup !== "none" ? "none" : `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowStyle.color}80`,
+                  deviceMockup !== "none"
+                    ? "none"
+                    : `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowStyle.color}80`,
                 overflow: "hidden",
                 maxWidth: "100%",
                 ...getDeviceStyles(),
@@ -484,7 +579,10 @@ export default function CanvasArea({
                 <div
                   data-testid="screenshot-border"
                   className="absolute inset-0 z-20 pointer-events-none"
-                  style={{ border: `${border.width}px solid ${border.color}`, borderRadius: `${rounded}px` }}
+                  style={{
+                    border: `${border.width}px solid ${border.color}`,
+                    borderRadius: `${rounded}px`,
+                  }}
                 />
               )}
               {deviceMockup === "none" && browserFrame === "mac" && (
@@ -538,13 +636,19 @@ export default function CanvasArea({
                 />
               ) : (
                 /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={image} alt="Uploaded screenshot" className={imageClass} />
+                <img
+                  src={image}
+                  alt="Uploaded screenshot"
+                  className={imageClass}
+                />
               )}
             </div>
           )}
         </div>
       </Viewport>
-      {isVideo && <Timeline key={`timeline-${image}`} media={videoRef} hidden={preview} />}
+      {isVideo && (
+        <Timeline key={`timeline-${image}`} media={videoRef} hidden={preview} />
+      )}
     </div>
   );
 }
