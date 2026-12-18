@@ -1,6 +1,6 @@
 import { useEffectEvent, useEffect, useState, type RefObject } from "react";
 import { useEditorStore } from "@/store/useEditorStore";
-import { fullClip, type Clip } from "@/lib/clip";
+import { fullClip, SPEEDS, speedOf, type Clip, type Speed } from "@/lib/clip";
 import { Pause, Play, Plus, Trash2 } from "lucide-react";
 import type { ZoomKeyframe } from "@/lib/autoZoom";
 
@@ -17,6 +17,7 @@ export default function Timeline({
   const [selected, select] = useState(0);
   const point = clip.points[selected];
   const end = clip.end ?? duration;
+  const speed = speedOf(clip);
   const update = (patch: Partial<Clip>) => useEditorStore.setState({ clip: { ...clip, ...patch } });
   function seek(to: number) {
     media.current
@@ -36,6 +37,15 @@ export default function Timeline({
     update({ points });
     select(points.indexOf(changed));
   }
+
+  useEffect(() => {
+    media.current
+      ?.closest("#screenshot-preview")
+      ?.querySelectorAll("video")
+      .forEach((el) => {
+        el.defaultPlaybackRate = el.playbackRate = speed;
+      });
+  }, [media, speed, deviceMockup]);
 
   useEffect(() => {
     const video = media.current;
@@ -125,6 +135,20 @@ export default function Timeline({
             <button disabled={!clip.start && !clip.end} onClick={() => update({ start: 0, end: null })}>
               Reset trim
             </button>
+            <label title={`Exports ${((end - clip.start) / speed).toFixed(2)}s long`}>
+              Speed
+              <select
+                aria-label="Playback speed"
+                value={speed}
+                onChange={(e) => update({ speed: Number(e.target.value) as Speed })}
+              >
+                {SPEEDS.map((value) => (
+                  <option key={value} value={value}>
+                    {value}×
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               disabled={clip.points.some((item) => Math.abs(item.time - time) < 0.02)}
               onClick={() => {
