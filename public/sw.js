@@ -37,19 +37,30 @@ async function precache() {
   await cacheAssets([...assets]);
 }
 
-async function cacheAssets(paths) {
+// Also follows the lazy chunks a script names, so features first used offline (export, OCR) still load.
+async function cacheAssets(paths, seen = new Set()) {
   const cache = await caches.open(ASSETS);
+  const found = [];
   await Promise.all(
     paths.map(async (path) => {
       const url = new URL(path, location.origin);
-      if (url.origin !== location.origin || !cacheFirst(url) || (await cache.match(url))) return;
+      if (url.origin !== location.origin || !cacheFirst(url) || seen.has(url.href)) return;
+      seen.add(url.href);
       try {
-        await put(ASSETS, url, await fetch(url));
+        let response = await cache.match(url);
+        if (!response) {
+          response = await fetch(url);
+          await put(ASSETS, url, response.clone());
+        }
+        if (url.pathname.endsWith(".js"))
+          for (const match of (await response.text()).matchAll(/static\/(?:chunks|media)\/[\w.~-]+/g))
+            found.push("/_next/" + match[0]);
       } catch {
         /* Fetched again on first use. */
       }
     }),
   );
+  if (found.length) await cacheAssets(found, seen);
 }
 
 self.addEventListener("install", (event) => {
