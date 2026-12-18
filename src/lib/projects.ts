@@ -13,6 +13,11 @@ export function snapshot({
   clip,
   markup,
   activePresetId,
+  watermark,
+  border,
+  shadowStyle,
+  backgroundBlur,
+  frameTitle,
 }: ReturnType<typeof useEditorStore.getState>) {
   return {
     padding,
@@ -27,6 +32,11 @@ export function snapshot({
     clip,
     markup,
     activePresetId,
+    watermark,
+    border,
+    shadowStyle,
+    backgroundBlur,
+    frameTitle,
   };
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, LayoutTemplate, Palette } from "lucide-react";
+import { Check, LayoutTemplate, Palette, Shuffle, Trash2 } from "lucide-react";
+import { presetStyle, readMyPresets, writeMyPresets, type MyPreset } from "@/lib/myPresets";
 import { useEditorStore } from "@/store/useEditorStore";
 import { backgroundCategories, backgroundPresets } from "@/data/backgrounds";
 import { masterPresets } from "@/data/presets";
@@ -46,10 +47,115 @@ function Swatch({ name, value }: { name: string; value: string }) {
   );
 }
 
+const pick = <T,>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)];
+
+export function shuffleStyle() {
+  useEditorStore.setState({
+    backgroundType: "gradient",
+    backgroundValue: pick(gradients).value,
+    padding: pick([48, 64, 80, 96]),
+    shadow: pick([20, 40, 60, 80]),
+    rounded: pick([8, 12, 16, 24]),
+    activePresetId: null,
+  });
+}
+
+function GradientBuilder() {
+  const [from, setFrom] = useState("#6a11cb");
+  const [to, setTo] = useState("#2575fc");
+  const [angle, setAngle] = useState(135);
+  const apply = (next: { from?: string; to?: string; angle?: number }) => {
+    const value = { from, to, angle, ...next };
+    setFrom(value.from);
+    setTo(value.to);
+    setAngle(value.angle);
+    useEditorStore
+      .getState()
+      .setBackgroundValue(`linear-gradient(${value.angle}deg, ${value.from} 0%, ${value.to} 100%)`);
+  };
+  return (
+    <details className={styles.transforms}>
+      <summary>Custom gradient</summary>
+      <div className={styles.row}>
+        <input
+          type="color"
+          aria-label="Gradient start color"
+          value={from}
+          onChange={(event) => apply({ from: event.target.value })}
+        />
+        <span
+          className="h-6 flex-1 rounded-md"
+          style={{ background: `linear-gradient(${angle}deg, ${from}, ${to})` }}
+        />
+        <input
+          type="color"
+          aria-label="Gradient end color"
+          value={to}
+          onChange={(event) => apply({ to: event.target.value })}
+        />
+      </div>
+      <label className="block">
+        Angle · {angle}°
+        <input
+          type="range"
+          aria-label="Gradient angle"
+          min={0}
+          max={360}
+          value={angle}
+          className="block w-full"
+          onChange={(event) => apply({ angle: event.currentTarget.valueAsNumber })}
+        />
+      </label>
+    </details>
+  );
+}
+
+function ImageBackground() {
+  const blur = useEditorStore((state) => state.backgroundBlur);
+  return (
+    <label className="block">
+      Blur · {blur}px
+      <input
+        type="range"
+        aria-label="Background blur"
+        min={0}
+        max={40}
+        className="block w-full"
+        value={blur}
+        onChange={(event) => useEditorStore.getState().setBackgroundBlur(event.currentTarget.valueAsNumber)}
+      />
+    </label>
+  );
+}
+
 function Backgrounds() {
   const type = useEditorStore((state) => state.backgroundType);
   const color = useEditorStore((state) => state.backgroundValue);
   const [category, setCategory] = useState("all");
+  const [error, setError] = useState("");
+  // Created on demand so the editor keeps a single file input for media import.
+  const chooseImage = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg,image/webp,image/avif";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      if (file.size > 8_000_000) return setError("Choose an image under 8 MB.");
+      const reader = new FileReader();
+      reader.onload = () => {
+        setError("");
+        useEditorStore.setState({
+          backgroundType: "image",
+          backgroundValue: String(reader.result),
+          activePresetId: null,
+        });
+      };
+      reader.onerror = () => setError("This image could not be read.");
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  };
 
   return (
     <section>
@@ -63,7 +169,12 @@ function Backgrounds() {
             {option}
           </button>
         ))}
+        <button aria-pressed={type === "image"} onClick={chooseImage}>
+          image
+        </button>
       </div>
+      {error && <p role="alert">{error}</p>}
+      {type === "image" && <ImageBackground />}
       {type === "gradient" && (
         <>
           <label className={styles.row}>
@@ -76,6 +187,7 @@ function Backgrounds() {
               ))}
             </select>
           </label>
+          <GradientBuilder />
           <div className={styles.grid}>
             {gradients
               .filter((bg) => category === "all" || bg.category === category)
@@ -104,6 +216,91 @@ function Backgrounds() {
         </>
       )}
       {type === "transparent" && <p>Export as PNG to keep the background transparent.</p>}
+    </section>
+  );
+}
+
+function MyPresets() {
+  // Mounted only after the user opens the Presets tab, so reading localStorage here never runs on the server.
+  const [presets, setPresets] = useState<MyPreset[]>(readMyPresets);
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const save = (next: MyPreset[]) => {
+    try {
+      writeMyPresets(next);
+      setPresets(next);
+      setError("");
+    } catch {
+      setError("Browser storage is full. Delete a preset or use a smaller background image.");
+    }
+  };
+
+  return (
+    <section className={styles.presets}>
+      <h2>My presets</h2>
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const label = name.trim() || `Preset ${presets.length + 1}`;
+          save([
+            ...presets,
+            {
+              id: crypto.randomUUID(),
+              name: label,
+              style: presetStyle(useEditorStore.getState()),
+            },
+          ]);
+          setName("");
+        }}
+      >
+        <input
+          type="text"
+          aria-label="Preset name"
+          placeholder="Name this style"
+          maxLength={40}
+          className="min-w-0 flex-1"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <button type="submit" className="px-2">
+          Save style
+        </button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {presets.map((preset) => (
+        <div key={preset.id} className="flex gap-2">
+          <button
+            className="flex-1"
+            onClick={() => {
+              const video = useEditorStore.getState().isVideo;
+              useEditorStore.setState({
+                ...preset.style,
+                ...(video ? { aspectRatio: "auto" as const } : {}),
+                activePresetId: null,
+              });
+            }}
+          >
+            <span
+              className={styles.thumbnail}
+              style={{
+                background: preset.style.backgroundValue.startsWith("data:")
+                  ? "#444"
+                  : preset.style.backgroundValue,
+              }}
+            />
+            <span>{preset.name}</span>
+          </button>
+          <button
+            aria-label={`Delete ${preset.name}`}
+            title="Delete preset"
+            className="px-2"
+            onClick={() => save(presets.filter((item) => item.id !== preset.id))}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      ))}
     </section>
   );
 }
@@ -160,7 +357,23 @@ export default function RightSidebar() {
           <LayoutTemplate /> Presets
         </button>
       </section>
-      {presets ? <Presets /> : <Backgrounds />}
+      <section>
+        <button
+          className="w-full"
+          title="Random background, padding, shadow and roundness"
+          onClick={shuffleStyle}
+        >
+          <Shuffle size={14} /> Shuffle style
+        </button>
+      </section>
+      {presets ? (
+        <>
+          <MyPresets />
+          <Presets />
+        </>
+      ) : (
+        <Backgrounds />
+      )}
     </aside>
   );
 }

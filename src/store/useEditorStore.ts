@@ -3,12 +3,16 @@ import { blankMarkup, type Markup } from "@/lib/markup";
 import { create } from "zustand";
 import type { ZoomKeyframe } from "@/lib/autoZoom";
 
-export type BackgroundType = "solid" | "gradient" | "mesh" | "transparent";
-export type BrowserFrame = "none" | "mac" | "windows" | "arc" | "minimal";
+export type BackgroundType = "solid" | "gradient" | "mesh" | "transparent" | "image";
+export type BrowserFrame = "none" | "mac" | "mac-light" | "windows" | "windows-light" | "arc" | "minimal";
 export type AspectRatio = `custom:${number}/${number}` | "auto" | "1/1" | "16/9" | "4/3" | "9/16";
 export type ExportFormat = "png" | "jpeg" | "webp";
 export type DeviceMockup = "none" | "iphone" | "ipad" | "two-iphones";
 export type AnimationStyle = "none" | "float" | "slide-in" | "3d-tilt" | "rotate";
+export type WatermarkPosition = "tl" | "tr" | "bl" | "br" | "bc";
+export type Watermark = { text: string; position: WatermarkPosition; color: string; size: number };
+export type Border = { width: number; color: string };
+export type ShadowStyle = { color: string; offsetY: number };
 
 interface EditorState {
   clip: Clip;
@@ -28,11 +32,28 @@ interface EditorState {
   rounded: number;
   setRounded: (val: number) => void;
 
+  watermark: Watermark | null;
+  setWatermark: (watermark: Watermark | null) => void;
+
+  border: Border;
+  setBorder: (border: Border) => void;
+
+  shadowStyle: ShadowStyle;
+  setShadowStyle: (shadowStyle: ShadowStyle) => void;
+
   backgroundType: BackgroundType;
   setBackgroundType: (type: BackgroundType) => void;
 
   backgroundValue: string;
   setBackgroundValue: (val: string) => void;
+
+  /** Blur radius in px applied to an uploaded image background. */
+  backgroundBlur: number;
+  setBackgroundBlur: (val: number) => void;
+
+  /** URL or title text shown in the browser frame bar. */
+  frameTitle: string;
+  setFrameTitle: (val: string) => void;
 
   browserFrame: BrowserFrame;
   setBrowserFrame: (frame: BrowserFrame) => void;
@@ -94,6 +115,8 @@ interface EditorState {
     aspectRatio: AspectRatio;
     deviceMockup?: DeviceMockup;
     activePresetId?: string;
+    border?: Border;
+    shadowStyle?: ShadowStyle;
     animationStyle?: AnimationStyle;
   }) => void;
 }
@@ -136,18 +159,31 @@ export const useEditorStore = create<EditorState>((set) => ({
   rounded: 16,
   setRounded: (rounded) => set({ rounded, activePresetId: null }),
 
+  watermark: null,
+  setWatermark: (watermark) => set({ watermark, activePresetId: null }),
+
+  border: { width: 0, color: "#ffffff" },
+  setBorder: (border) => set({ border, activePresetId: null }),
+
+  shadowStyle: { color: "#000000", offsetY: 20 },
+  setShadowStyle: (shadowStyle) => set({ shadowStyle, activePresetId: null }),
+
   backgroundType: "gradient",
   backgroundValue: defaultGradient,
   setBackgroundType: (backgroundType) =>
     set(({ backgroundValue }) => {
       if (backgroundType === "solid" && !backgroundValue.startsWith("#")) {
         backgroundValue = "#000000";
-      } else if (backgroundType === "gradient" && backgroundValue.startsWith("#")) {
+      } else if (backgroundType === "gradient" && !backgroundValue.includes("gradient(")) {
         backgroundValue = defaultGradient;
       }
       return { backgroundType, backgroundValue, activePresetId: null };
     }),
   setBackgroundValue: (backgroundValue) => set({ backgroundValue, activePresetId: null }),
+  backgroundBlur: 0,
+  setBackgroundBlur: (backgroundBlur) => set({ backgroundBlur, activePresetId: null }),
+  frameTitle: "",
+  setFrameTitle: (frameTitle) => set({ frameTitle, activePresetId: null }),
 
   browserFrame: "mac",
   setBrowserFrame: (browserFrame) => set({ browserFrame, deviceMockup: "none", activePresetId: null }),
@@ -203,6 +239,8 @@ export const useEditorStore = create<EditorState>((set) => ({
       ...settings,
       deviceMockup: settings.deviceMockup || "none",
       animationStyle: settings.animationStyle || "none",
+      border: settings.border ?? { width: 0, color: "#ffffff" },
+      shadowStyle: settings.shadowStyle ?? { color: "#000000", offsetY: 20 },
     }),
 }));
 

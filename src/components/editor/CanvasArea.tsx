@@ -8,6 +8,7 @@ import { zoomAt } from "@/lib/clip";
 import Viewport from "./Viewport";
 import { UploadCloud, ZoomIn } from "lucide-react";
 import { generateMotionZoomKeyframes, zoomToTransform } from "@/lib/autoZoom";
+import { FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind } from "@/lib/composition";
 
 export default function CanvasArea({
   image,
@@ -27,8 +28,13 @@ export default function CanvasArea({
     rounded,
     backgroundType,
     backgroundValue,
-    browserFrame,
+    browserFrame: frameStyle,
     aspectRatio,
+    watermark,
+    border,
+    shadowStyle,
+    backgroundBlur,
+    frameTitle,
     videoPlaying,
     videoMuted,
     videoLoop,
@@ -120,7 +126,12 @@ export default function CanvasArea({
     onDrop,
     noClick: true,
     noKeyboard: true,
-    accept: { "image/*": [], "video/mp4": [".mp4"], "video/quicktime": [".mov"], "video/webm": [".webm"] },
+    accept: {
+      "image/*": [],
+      "video/mp4": [".mp4"],
+      "video/quicktime": [".mov"],
+      "video/webm": [".webm"],
+    },
     multiple: false,
   });
 
@@ -181,11 +192,46 @@ export default function CanvasArea({
     };
   }, [autoZoomEnabled, autoZoomKeyframes, isVideo, image, deviceMockup, clip, videoPlaying]);
 
+  const browserFrame = frameKind(frameStyle);
+  const palette = frameColors(frameStyle);
   // Calculate dynamic background style
   const bgStyle =
     backgroundType === "transparent"
-      ? { background: "repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px" }
-      : { background: backgroundValue };
+      ? {
+          background: "repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px",
+        }
+      : backgroundType === "image"
+        ? { background: "#000" }
+        : { background: backgroundValue };
+  const titleBar = frameTitle.trim() && (
+    <span
+      className="absolute inset-x-0 top-0 mx-auto h-8 w-1/2 truncate text-center leading-8 pointer-events-none"
+      style={{
+        font: `500 12px ${FRAME_FONT}`,
+        lineHeight: "32px",
+        color: palette.text,
+      }}
+    >
+      {frameTitle}
+    </span>
+  );
+  const watermarkStyle: React.CSSProperties | null = watermark?.text.trim()
+    ? {
+        position: "absolute",
+        zIndex: 30,
+        whiteSpace: "nowrap",
+        pointerEvents: "none",
+        lineHeight: 1,
+        font: `600 ${watermark.size}px ${WATERMARK_FONT}`,
+        color: watermark.color,
+        ...(watermark.position[0] === "t" ? { top: WATERMARK_MARGIN } : { bottom: WATERMARK_MARGIN }),
+        ...(watermark.position[1] === "l"
+          ? { left: WATERMARK_MARGIN }
+          : watermark.position[1] === "r"
+            ? { right: WATERMARK_MARGIN }
+            : { left: "50%", transform: "translateX(-50%)" }),
+      }
+    : null;
   const ratio =
     aspectRatio === "auto" ? (deviceMockup === "none" ? null : "16/9") : aspectRatio.replace("custom:", "");
   const header = browserFrame === "arc" ? 40 : browserFrame === "none" ? 0 : 32;
@@ -283,13 +329,21 @@ export default function CanvasArea({
       onLoadCapture={(event) => {
         const target = event.target;
         if (target instanceof HTMLImageElement && image && target.closest("#screenshot-preview")) {
-          setSource({ url: image, width: target.naturalWidth, height: target.naturalHeight });
+          setSource({
+            url: image,
+            width: target.naturalWidth,
+            height: target.naturalHeight,
+          });
         }
       }}
       onLoadedMetadataCapture={(event) => {
         const target = event.target;
         if (target instanceof HTMLVideoElement && image) {
-          setSource({ url: image, width: target.videoWidth, height: target.videoHeight });
+          setSource({
+            url: image,
+            width: target.videoWidth,
+            height: target.videoHeight,
+          });
         }
       }}
       className="stage"
@@ -318,6 +372,25 @@ export default function CanvasArea({
             ...size,
           }}
         >
+          {backgroundType === "image" && (
+            <div
+              aria-hidden
+              data-testid="background-image"
+              className="absolute pointer-events-none"
+              style={{
+                inset: -2 * backgroundBlur,
+                backgroundImage: `url("${backgroundValue}")`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+                filter: backgroundBlur ? `blur(${backgroundBlur}px)` : undefined,
+              }}
+            />
+          )}
+          {image && watermarkStyle && (
+            <span data-testid="watermark" style={watermarkStyle}>
+              {watermark?.text}
+            </span>
+          )}
           {!image ? (
             <div className="stage-empty">
               <button onClick={open}>
@@ -403,7 +476,10 @@ export default function CanvasArea({
               ref={containerRef}
               className={`relative will-change-transform`}
               style={{
-                boxShadow: deviceMockup !== "none" ? "none" : `0px 20px ${shadow}px rgba(0,0,0,0.5)`,
+                boxShadow:
+                  deviceMockup !== "none"
+                    ? "none"
+                    : `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowStyle.color}80`,
                 overflow: "hidden",
                 maxWidth: "100%",
                 ...getDeviceStyles(),
@@ -425,20 +501,38 @@ export default function CanvasArea({
                   <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 w-[25%] h-0.5 bg-white/30 rounded-full z-20" />
                 </>
               )}
+              {deviceMockup === "none" && border.width > 0 && (
+                <div
+                  data-testid="screenshot-border"
+                  className="absolute inset-0 z-20 pointer-events-none"
+                  style={{
+                    border: `${border.width}px solid ${border.color}`,
+                    borderRadius: `${rounded}px`,
+                  }}
+                />
+              )}
               {deviceMockup === "none" && browserFrame === "mac" && (
-                <div className="h-8 bg-[#2d2d2d] flex items-center px-4 gap-2 border-b border-black/20 shrink-0 w-full">
+                <div
+                  className="relative h-8 flex items-center px-4 gap-2 border-b border-black/20 shrink-0 w-full"
+                  style={{ background: palette.bar }}
+                >
+                  {titleBar}
                   <div className="w-3 h-3 rounded-full bg-[#ff5f56]" />
                   <div className="w-3 h-3 rounded-full bg-[#ffbd2e]" />
                   <div className="w-3 h-3 rounded-full bg-[#27c93f]" />
                 </div>
               )}
               {deviceMockup === "none" && browserFrame === "windows" && (
-                <div className="h-8 bg-[#1c1c1c] flex items-center justify-end px-4 gap-4 border-b border-white/10 shrink-0 w-full z-10">
-                  <div className="w-3 h-[1px] bg-white/60" />
-                  <div className="w-3 h-3 border border-white/60" />
-                  <div className="relative w-3 h-3">
-                    <div className="absolute top-1/2 left-0 w-3 h-[1px] bg-white/60 rotate-45" />
-                    <div className="absolute top-1/2 left-0 w-3 h-[1px] bg-white/60 -rotate-45" />
+                <div
+                  className="relative h-8 flex items-center justify-end px-4 gap-4 border-b border-white/10 shrink-0 w-full z-10"
+                  style={{ background: palette.bar, color: palette.icon }}
+                >
+                  {titleBar}
+                  <div className="w-3 h-[1px] bg-current opacity-60" />
+                  <div className="w-3 h-3 border border-current opacity-60" />
+                  <div className="relative w-3 h-3 opacity-60">
+                    <div className="absolute top-1/2 left-0 w-3 h-[1px] bg-current rotate-45" />
+                    <div className="absolute top-1/2 left-0 w-3 h-[1px] bg-current -rotate-45" />
                   </div>
                 </div>
               )}
