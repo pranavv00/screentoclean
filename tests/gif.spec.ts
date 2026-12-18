@@ -183,5 +183,5 @@ test("Cancel stops a GIF export", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Export GIF/ })).toBeEnabled();
   await page.waitForTimeout(3000);
   expect(downloaded).toBe(false);
-  await expect(page.locator("[role=status]")).toHaveText("");
+  await expect(page.locator("#export-status")).toHaveText("");
 });

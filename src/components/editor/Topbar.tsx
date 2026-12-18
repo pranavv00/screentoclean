@@ -398,6 +398,7 @@ export default function Topbar({
         )}
       </div>
       <div
+        id="export-status"
         role="status"
         className="fixed top-16 right-2 z-50 max-w-[min(90vw,22rem)] rounded-lg border border-panel-border bg-panel px-4 py-3 shadow-lg empty:hidden"
       >
