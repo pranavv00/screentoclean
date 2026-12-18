@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
-import { Command, Eye, EyeOff, Maximize, Monitor, Moon, PanelLeft, Redo2, Sun, Undo2 } from "lucide-react";
+import { Code2, Command, Eye, EyeOff, Maximize, Monitor, Moon, PanelLeft, Redo2, Sun, Undo2 } from "lucide-react";
 import { useEditorStore } from "@/store/useEditorStore";
 import { backgroundPresets } from "@/data/backgrounds";
 import { stopScreenRecording } from "@/lib/screenRecorder";
@@ -13,6 +13,7 @@ import Commands from "./Commands";
 import { useHistory } from "./useHistory";
 import { useComposition } from "./useComposition";
 import MarkupEditor, { type Tool } from "./MarkupEditor";
+import CodeSnippet from "./CodeSnippet";
 import "./studio.css";
 
 const panels = ["Adjust", "Style"] as const;
@@ -35,6 +36,7 @@ export default function Workspace() {
   const [preview, setPreview] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [code, setCode] = useState(false);
   const [error, setError] = useState("");
   const image = useEditorStore((state) => state.image);
   const [tool, setTool] = useState<Tool | null>(null);
@@ -180,6 +182,15 @@ export default function Workspace() {
       >
         <ThemeIcon />
       </button>
+      <button
+        id="code-image"
+        title="Code or text to image"
+        className="grid"
+        disabled={capturing || exporting}
+        onClick={() => setCode(true)}
+      >
+        <Code2 />
+      </button>
       <button title="Commands (⌘/Ctrl K)" className="grid" onClick={() => setPalette(true)}>
         <Command />
       </button>
@@ -258,6 +269,7 @@ export default function Workspace() {
           <RightSidebar />
         </div>
       </div>
+      {code && <CodeSnippet close={() => setCode(false)} />}
       {palette && (
         <Commands
           close={() => setPalette(false)}
@@ -290,6 +302,7 @@ export default function Workspace() {
                     shortcut: "⌘/Ctrl O",
                     run: () => document.getElementById("media-file")?.click(),
                   },
+                  { label: "Create image from code or text", run: () => setCode(true) },
                   ...(!image ? [{ label: "Try sample project", run: () => sample() }] : []),
                 ]
               : []),
