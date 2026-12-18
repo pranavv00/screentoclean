@@ -13,7 +13,7 @@ import type {
   CardTransform,
   Watermark,
 } from "@/store/useEditorStore";
-import { FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind } from "./composition";
+import { DEVICE_ASPECT, FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, fitAspect, frameColors, frameKind } from "./composition";
 
 interface Composition {
   includeAudio: boolean;
@@ -296,18 +296,7 @@ function drawScene(
 
   // 5) Render mockups or normal video
   if (deviceMockup === "iphone") {
-    // iPhone aspect ratio is ~9/19
-    const phoneAspectRatio = 9 / 19;
-    let phoneW = contentW;
-    let phoneH = contentH;
-
-    if (contentW / contentH > phoneAspectRatio) {
-      phoneH = contentH;
-      phoneW = phoneH * phoneAspectRatio;
-    } else {
-      phoneW = contentW;
-      phoneH = phoneW / phoneAspectRatio;
-    }
+    const { width: phoneW, height: phoneH } = fitAspect(contentW, contentH, DEVICE_ASPECT.iphone);
 
     const phoneX = contentX + (contentW - phoneW) / 2;
     const phoneY = contentY + (contentH - phoneH) / 2;
@@ -362,17 +351,7 @@ function drawScene(
     drawRoundedRect(ctx, indX, indY, indW, indH, 1.5 * scale);
     ctx.fill();
   } else if (deviceMockup === "ipad") {
-    const ipadAspectRatio = 3 / 4;
-    let phoneW = contentW;
-    let phoneH = contentH;
-
-    if (contentW / contentH > ipadAspectRatio) {
-      phoneH = contentH;
-      phoneW = phoneH * ipadAspectRatio;
-    } else {
-      phoneW = contentW;
-      phoneH = phoneW / ipadAspectRatio;
-    }
+    const { width: phoneW, height: phoneH } = fitAspect(contentW, contentH, DEVICE_ASPECT.ipad);
 
     const phoneX = contentX + (contentW - phoneW) / 2;
     const phoneY = contentY + (contentH - phoneH) / 2;

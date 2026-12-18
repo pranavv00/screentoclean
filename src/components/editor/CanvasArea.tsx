@@ -8,7 +8,7 @@ import { zoomAt } from "@/lib/clip";
 import Viewport from "./Viewport";
 import { UploadCloud, ZoomIn } from "lucide-react";
 import { generateMotionZoomKeyframes, zoomToTransform } from "@/lib/autoZoom";
-import { FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind } from "@/lib/composition";
+import { DEVICE_ASPECT, FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind } from "@/lib/composition";
 
 export default function CanvasArea({
   image,
@@ -264,30 +264,17 @@ export default function CanvasArea({
         : { width: "100%", height: "100%" };
 
   const getDeviceStyles = (): React.CSSProperties => {
-    if (deviceMockup === "iphone") {
+    if (deviceMockup === "iphone" || deviceMockup === "ipad") {
+      // CSS form of fitAspect over #screenshot-preview's content box, so the export draws the same device box.
+      const aspect = DEVICE_ASPECT[deviceMockup];
       return {
-        aspectRatio: "9/19",
-        height: "100%",
-        maxHeight: "100%",
-        maxWidth: "100%",
-        border: "10px solid #16161a",
-        borderRadius: "36px",
+        aspectRatio: `${aspect}`,
+        width: `min(100cqw, 100cqh * ${aspect})`,
+        height: "auto",
+        border: deviceMockup === "iphone" ? "10px solid #16161a" : "18px solid #1e1e24",
+        borderRadius: deviceMockup === "iphone" ? "36px" : "20px",
         backgroundColor: "#000",
         boxSizing: "border-box",
-        width: "auto",
-      };
-    }
-    if (deviceMockup === "ipad") {
-      return {
-        aspectRatio: "3/4",
-        height: "100%",
-        maxHeight: "100%",
-        maxWidth: "100%",
-        border: "18px solid #1e1e24",
-        borderRadius: "20px",
-        backgroundColor: "#000",
-        boxSizing: "border-box",
-        width: "auto",
       };
     }
     if (deviceMockup === "two-iphones") {
@@ -383,6 +370,8 @@ export default function CanvasArea({
             ...bgStyle,
             padding: pad,
             ...size,
+            // Device mockups size themselves against this box's content area.
+            ...(isMockup && { containerType: "size" }),
           }}
         >
           {backgroundType === "image" && (

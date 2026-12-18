@@ -18,3 +18,11 @@ export function frameColors(frame: BrowserFrame) {
     text: light ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.7)",
   };
 }
+
+/** Screen-plus-bezel aspect (width / height) of each single-device mockup. */
+export const DEVICE_ASPECT = { iphone: 9 / 19, ipad: 3 / 4 } as const;
+
+/** Largest box of the given aspect that fits inside width × height. Preview and export both size devices with it. */
+export function fitAspect(width: number, height: number, aspect: number) {
+  return width / height > aspect ? { width: height * aspect, height } : { width, height: width / aspect };
+}
