@@ -30,7 +30,7 @@ export const useCases: UseCase[] = [
     steps: [
       { title: "Paste or drop the screenshot.", body: "⌘V pastes from the clipboard. ⌘O opens a file." },
       { title: "Pick a preset.", body: "Presets set the background, padding, shadow and roundness together. Shuffle style picks a random combination." },
-      { title: "Adjust the layout.", body: "Padding, Shadow Blur and Roundness take typed numbers. Browser frame adds a macOS, Windows, Arc or minimal title bar." },
+      { title: "Adjust the layout.", body: "Padding, Shadow Blur and Roundness take typed numbers. Browser frame adds a macOS, Windows or Arc title bar, with light versions of the first two." },
       { title: "Export or copy.", body: "Export downloads the image. The copy button puts a PNG on the clipboard." },
     ],
     limits: [
@@ -42,7 +42,7 @@ export const useCases: UseCase[] = [
       { question: "Does it add a watermark?", answer: "No. A watermark only appears if you type one in the Watermark section yourself." },
       { question: "Which formats can I export?", answer: "PNG, JPEG and WebP where the browser supports it, at 1×, 2× or 3× scale, or at an exact canvas size." },
     ],
-    image: { src: "/use-cases/screenshot-beautifier.png", width: 1600, height: 1000, alt: "Sample screenshot of a dashboard on a gradient background with padding, rounded corners and a soft shadow" },
+    image: { src: "/use-cases/screenshot-beautifier.png", width: 880, height: 546, alt: "The sample code editor screenshot on a purple to orange gradient with padding, rounded corners and a soft shadow" },
     related: ["social-media-screenshot-sizes", "device-mockup-generator", "annotate-screenshot"],
   },
   {
@@ -69,7 +69,7 @@ export const useCases: UseCase[] = [
       { question: "Why not just blur everything?", answer: "Large blurred text can sometimes be guessed back. A solid Redact mask leaves nothing to recover in the export." },
       { question: "Does the scan work on other languages?", answer: "It uses an English model, so expect it to miss text in other scripts. Draw masks by hand there." },
     ],
-    image: { src: "/use-cases/blur-screenshot.png", width: 1600, height: 1000, alt: "Annotation editor with a pixelated region over part of the sample screenshot" },
+    image: { src: "/use-cases/blur-screenshot.png", width: 1440, height: 900, alt: "Annotation editor with a pixelated region over part of the sample screenshot" },
     related: ["annotate-screenshot", "screenshot-beautifier"],
   },
   {
@@ -94,7 +94,7 @@ export const useCases: UseCase[] = [
       { question: "Can I change an annotation after drawing it?", answer: "Yes. Select it with V to move, resize, rename, duplicate, lock or delete it. Its colour and size stay editable." },
       { question: "Is there a list of shortcuts?", answer: "Press ? in the editor. The dialog lists every binding, including the tool keys." },
     ],
-    image: { src: "/use-cases/annotate-screenshot.png", width: 1600, height: 1000, alt: "Annotation editor with a spotlight drawn around one card of the sample dashboard" },
+    image: { src: "/use-cases/annotate-screenshot.png", width: 1440, height: 900, alt: "Annotation editor with a spotlight drawn over the sample, dimming everything outside the box" },
     related: ["blur-screenshot", "screenshot-beautifier"],
   },
   {
@@ -109,7 +109,7 @@ export const useCases: UseCase[] = [
       { title: "Open Code or text to image.", body: "Use the button in the editor, or ⌘K and Create image from code or text." },
       { title: "Paste the code.", body: "Choose the language: JavaScript / TypeScript, Python, JSON, HTML, CSS, Bash, Go or Rust. Text (wrapped) is for prose." },
       { title: "Pick a theme.", body: "Midnight, Vampire, Polar, Paper Light, Sunlit or Ember. Add a title to show it in the window bar." },
-      { title: "Style and export.", body: "The result becomes the canvas image, so backgrounds, padding and export sizes all apply." },
+      { title: "Choose Use in editor.", body: "The snippet becomes the canvas image, so backgrounds, padding and export sizes all apply." },
     ],
     limits: [
       "Highlighting is a small built-in tokenizer, not a full language parser.",
@@ -119,7 +119,7 @@ export const useCases: UseCase[] = [
       { question: "Can I edit the code after creating the image?", answer: "The snippet is rendered to an image once. To change the code, open Code or text to image again and create a new one." },
       { question: "Does it work for plain text?", answer: "Yes. Choose Text (wrapped) and the lines wrap to fit." },
     ],
-    image: { src: "/use-cases/code-to-image.png", width: 1600, height: 1000, alt: "A short TypeScript function rendered in the Midnight theme on a gradient background" },
+    image: { src: "/use-cases/code-to-image.png", width: 880, height: 440, alt: "A TypeScript debounce function rendered in the Midnight theme, in a window titled debounce.ts, on a gradient background" },
     related: ["open-graph-image-maker", "screenshot-beautifier"],
   },
   {
@@ -132,7 +132,7 @@ export const useCases: UseCase[] = [
     cta: { href: "/editor#sample", text: "Make one from the sample" },
     steps: [
       { title: "Load the screenshot.", body: "Paste it, drop it, or use Code or text to image for a snippet card." },
-      { title: "Choose Open Graph under Aspect ratio.", body: "The Social size menu sets the canvas to exactly 1200×630." },
+      { title: "Choose Open Graph in the Sizes menu.", body: "It sits under Aspect ratio and sets the canvas to exactly 1200×630." },
       { title: "Style it.", body: "Padding keeps text clear of the edges. Card scale and offset move the screenshot inside the frame." },
       { title: "Export as PNG.", body: "Upload the file with your page and point the og:image tag at it." },
     ],
@@ -157,7 +157,7 @@ export const useCases: UseCase[] = [
     cta: { href: "/editor#sample", text: "Try the sizes on the sample" },
     steps: [
       { title: "Load the screenshot.", body: "Paste, drop, or ⌘O." },
-      { title: "Open the Social size menu.", body: "It is under Aspect ratio in the left panel. Pick the platform." },
+      { title: "Open the Sizes menu.", body: "It is under Aspect ratio in the left panel. Pick the platform." },
       { title: "Fit the card.", body: "Use Card scale and the offsets so nothing important sits in the cropped area." },
       { title: "Export or copy.", body: "The file comes out at the platform's exact pixel size." },
     ],
@@ -194,7 +194,7 @@ export const useCases: UseCase[] = [
       { question: "Are there Android frames?", answer: "Not yet. The mockups are iPhone and iPad." },
       { question: "Does the device change the export size?", answer: "With Aspect ratio on Auto, a device uses a 16:9 canvas. Pick another ratio or a social size to change it." },
     ],
-    image: { src: "/use-cases/device-mockup-generator.png", width: 1600, height: 1000, alt: "Sample screenshot inside an iPad frame on a gradient background" },
+    image: { src: "/use-cases/device-mockup-generator.png", width: 880, height: 496, alt: "The wide sample screenshot inside a portrait iPad frame, cropped at the sides to fill the screen" },
     related: ["screenshot-beautifier", "screen-recording-editor"],
   },
   {
@@ -221,7 +221,7 @@ export const useCases: UseCase[] = [
       { question: "Can it see my clicks outside the browser?", answer: "No. It uses cursor positions from this page and estimates motion from the video frames." },
       { question: "Where are recordings kept?", answer: "Completed recordings are stored in this browser's IndexedDB on your device." },
     ],
-    image: { src: "/use-cases/screen-recording-editor.png", width: 1600, height: 1000, alt: "Editor with the Record Screen button and audio source menu in the left panel" },
+    image: { src: "/use-cases/screen-recording-editor.png", width: 1440, height: 900, alt: "The empty editor with the Record Screen button and the Audio menu at the top of the left panel" },
     related: ["device-mockup-generator", "screenshot-beautifier"],
   },
 ];

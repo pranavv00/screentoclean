@@ -83,8 +83,8 @@ export default async function UseCasePage({ params }: PageProps<"/[useCase]">) {
           </nav>
           <h1 className="mt-6 text-4xl sm:text-6xl font-semibold tracking-[-.045em] leading-[1.02] max-w-4xl">{item.h1}</h1>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-(--secondary)">{item.lead}</p>
-          <div className="mt-8 flex items-center gap-4">
-            <Link href={item.cta.href} className="inline-flex items-center rounded-lg bg-(--violet) px-5 py-3 text-[15px] font-medium text-white hover:bg-(--violet-hover)">
+          <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
+            <Link href={item.cta.href} className="inline-flex items-center whitespace-nowrap rounded-lg bg-(--violet) px-5 py-3 text-[15px] font-medium text-white hover:bg-(--violet-hover)">
               {item.cta.text}
             </Link>
             <span className="text-sm text-(--secondary)">Free, no account, nothing uploaded</span>
@@ -100,7 +100,7 @@ export default async function UseCasePage({ params }: PageProps<"/[useCase]">) {
               className="w-full h-auto max-w-5xl rounded-lg border border-(--line)"
             />
             <figcaption className="mt-3 font-mono text-[13px] text-(--secondary)">
-              Exported from the editor · {item.image.width}×{item.image.height}
+              Captured from the editor · {item.image.width}×{item.image.height}
             </figcaption>
           </figure>
         </div>
