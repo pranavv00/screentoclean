@@ -10,6 +10,7 @@ import RightSidebar from "./RightSidebar";
 import CanvasArea from "./CanvasArea";
 import Topbar from "./Topbar";
 import Commands from "./Commands";
+import Shortcuts from "./Shortcuts";
 import { useHistory } from "./useHistory";
 import { useComposition } from "./useComposition";
 import MarkupEditor, { type Tool } from "./MarkupEditor";
@@ -35,6 +36,7 @@ export default function Workspace() {
   const [preview, setPreview] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   const [error, setError] = useState("");
   const image = useEditorStore((state) => state.image);
   const [tool, setTool] = useState<Tool | null>(null);
@@ -95,6 +97,13 @@ export default function Workspace() {
       setPanel(null);
       setPreview(false);
       setError("");
+    }
+    if (
+      event.key === "?" &&
+      !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
+    ) {
+      event.preventDefault();
+      setShortcuts(true);
     }
     if (!event.metaKey && !event.ctrlKey) return;
     const key = event.key.toLowerCase();
@@ -314,6 +323,7 @@ export default function Workspace() {
               : []),
             { label: preview ? "Exit preview" : "Preview", run: togglePreview },
             ...(document.fullscreenEnabled ? [{ label: "Toggle fullscreen", run: fullscreen }] : []),
+            { label: "Keyboard shortcuts", shortcut: "?", run: () => setShortcuts(true) },
             ...themes.map((value) => ({ label: value + " theme", run: () => changeTheme(value) })),
             ...(composition.image && !composition.pending && !capturing && !exporting
               ? [
@@ -326,6 +336,7 @@ export default function Workspace() {
           ]}
         />
       )}
+      {shortcuts && <Shortcuts close={() => setShortcuts(false)} />}
     </div>
   );
 }

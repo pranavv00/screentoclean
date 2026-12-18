@@ -1,8 +1,29 @@
 import { useEffect, useRef, useState } from "react";
-import { FolderOpen, Trash2, Copy, X } from "lucide-react";
-import { projects, readSource, snapshot, writeProject, type Project } from "@/lib/projects";
+import { FolderOpen, Trash2, Copy, X, Download, Pencil } from "lucide-react";
+import { download, exportBackup, importBackup, MAX_BACKUP_BYTES, parseBackup } from "@/lib/backup";
+import {
+  projects, readSource, snapshot, writeProject, type Project } from "@/lib/projects";
 import { deleteRecordingFromIDB, loadRecordingsFromIDB, type ScreenRecording } from "@/lib/screenRecorder";
 import { useEditorStore } from "@/store/useEditorStore";
+
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+const units = [
+  ["year", 31536000],
+  ["month", 2592000],
+  ["week", 604800],
+  ["day", 86400],
+  ["hour", 3600],
+  ["minute", 60],
+] as const;
+function ago(time: number) {
+  const seconds = (time - Date.now()) / 1000;
+  for (const [unit, size] of units)
+    if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit);
+  return "just now";
+}
+function megabytes(bytes: number) {
+  return (bytes / 1024 / 1024).toFixed(1) + " MB";
+}
 
 export default function Library() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -12,6 +33,10 @@ export default function Library() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const [notice, setNotice] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [storage, setStorage] = useState<{ usage: number; quota: number; persisted: boolean } | null>(null);
+  const file = useRef<HTMLInputElement>(null);
   const { image, isVideo, projectId, isRecording, isScreenRecording } = useEditorStore();
   const pending = useRef(Promise.resolve());
 
@@ -51,10 +76,18 @@ export default function Library() {
     const [list, recordings] = await Promise.all([projects(), loadRecordingsFromIDB()]);
     setItems(list);
     setClips(recordings);
+    if (navigator.storage?.estimate) {
+      const [{ usage = 0, quota = 0 }, persisted] = await Promise.all([
+        navigator.storage.estimate(),
+        navigator.storage.persisted?.() ?? false,
+      ]);
+      setStorage({ usage, quota, persisted });
+    }
   }
   async function perform(action: () => Promise<void>) {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await pending.current;
       await action();
@@ -82,6 +115,23 @@ export default function Library() {
     useEditorStore.setState({ projectId: id });
     setStatus("Saved locally");
     await refresh();
+  }
+  async function importFile(chosen: File) {
+    if (chosen.size > MAX_BACKUP_BYTES) {
+      setError("This backup is larger than 200 MB and was not imported.");
+      return;
+    }
+    const backup = parseBackup(await chosen.text());
+    if (typeof backup === "string") {
+      setError(backup);
+      return;
+    }
+    await perform(async () => {
+      await importBackup(backup);
+      await refresh();
+      const count = backup.projects.length;
+      setNotice(`Imported ${count} project${count === 1 ? "" : "s"}.`);
+    });
   }
   function replace() {
     return (
@@ -144,6 +194,39 @@ export default function Library() {
           {projectId && <p>{status} · Rename in the toolbar.</p>}
           {busy && <p role="status">Updating library…</p>}
           {error && <p role="alert">{error}</p>}
+          {notice && <p role="status">{notice}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button
+              disabled={busy}
+              className="rounded-md border border-panel-border px-2 py-1"
+              onClick={() => file.current?.click()}
+            >
+              Import backup
+            </button>
+            <input
+              ref={file}
+              type="file"
+              hidden
+              aria-label="Backup file"
+              accept=".json,application/json"
+              onChange={(event) => {
+                const chosen = event.target.files?.[0];
+                event.target.value = "";
+                if (chosen) void importFile(chosen);
+              }}
+            />
+            {items.length > 0 && (
+              <button
+                disabled={busy}
+                className="rounded-md border border-panel-border px-2 py-1"
+                onClick={() =>
+                  perform(async () => download(await exportBackup(items), "ScreenToClean projects"))
+                }
+              >
+                Export all
+              </button>
+            )}
+          </div>
           <input
             type="search"
             aria-label="Search projects"
@@ -155,6 +238,31 @@ export default function Library() {
           {!filtered.length && !busy && !error && <p>No matching screenshots</p>}
           {filtered.map((item) => (
             <div key={item.id} className="flex items-center gap-2">
+              {renaming === item.id ? (
+                <input
+                  autoFocus
+                  aria-label="Rename project"
+                  className="flex-1 min-w-0 rounded-md border border-panel-border p-1"
+                  defaultValue={item.name}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setRenaming(null);
+                    }
+                    if (event.key !== "Enter") return;
+                    const name = event.currentTarget.value.trim() || "Untitled project";
+                    setRenaming(null);
+                    void perform(async () => {
+                      if (projectId === item.id) useEditorStore.setState({ name });
+                      else await writeProject({ ...item, name, modified: Date.now() });
+                      await pending.current;
+                      await refresh();
+                    });
+                  }}
+                  onBlur={() => setRenaming(null)}
+                />
+              ) : (
               <button
                 className="flex-1 min-w-0 truncate text-left"
                 disabled={busy}
@@ -175,9 +283,23 @@ export default function Library() {
                 }}
               >
                 {item.name}
-                <span className="block text-muted font-normal">
-                  {new Date(item.modified).toLocaleString()}
+                <span
+                  className="block text-muted font-normal"
+                  title={new Date(item.modified).toLocaleString()}
+                >
+                  Modified {ago(item.modified)}
                 </span>
+              </button>
+              )}
+              <button title="Rename project" disabled={busy} onClick={() => setRenaming(item.id)}>
+                <Pencil size={15} />
+              </button>
+              <button
+                title="Export backup"
+                disabled={busy}
+                onClick={() => perform(async () => download(await exportBackup([item]), item.name))}
+              >
+                <Download size={15} />
               </button>
               <button
                 title="Duplicate project"
@@ -241,6 +363,36 @@ export default function Library() {
               </button>
             </div>
           ))}
+          {storage && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-panel-border pt-3 text-muted">
+              <span>
+                This site uses {megabytes(storage.usage)}
+                {storage.quota > 0 && <> of {megabytes(storage.quota)} available</>}.{" "}
+                {storage.persisted
+                  ? "Storage is kept: the browser will not evict it automatically."
+                  : "The browser may clear it under storage pressure."}
+              </span>
+              {!storage.persisted && navigator.storage?.persist && (
+                <button
+                  disabled={busy}
+                  className="rounded-md border border-panel-border px-2 py-1"
+                  onClick={() =>
+                    perform(async () => {
+                      const granted = await navigator.storage.persist();
+                      setStorage({ ...storage, persisted: granted });
+                      setNotice(
+                        granted
+                          ? "Storage is now kept."
+                          : "The browser declined to keep storage. Export backups to protect your work.",
+                      );
+                    })
+                  }
+                >
+                  Keep storage
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </dialog>
     </>
