@@ -48,3 +48,59 @@ body {
   background: #555;
 }
 
+
+/* Marketing pages: light and dark tokens follow the OS color scheme. */
+.landing {
+  --bg: #fbfbfa;
+  --fg: #161616;
+  --secondary: #5c5c5a;
+  --violet: #5b3fd6;
+  --violet-hover: #4a30bd;
+  --accent-text: #5a3be0;
+  --surface: #ffffff;
+  --surface-2: #f0f0f5;
+  --line: rgb(25 25 35 / 0.1);
+  --line-strong: rgb(25 25 35 / 0.16);
+  background: var(--bg);
+  color: var(--fg);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  .landing {
+    --bg: #0e0e0f;
+    --fg: #ededec;
+    --secondary: #a1a1a0;
+    --accent-text: #b2a4ff;
+    --surface: #161617;
+    --surface-2: #222224;
+    --line: rgb(255 255 255 / 0.1);
+    --line-strong: rgb(255 255 255 / 0.18);
+    color-scheme: dark;
+  }
+}
+
+.landing :focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.landing section[id] {
+  scroll-margin-top: 5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing) {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing *,
+  .landing *::before,
+  .landing *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

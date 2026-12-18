@@ -3,8 +3,8 @@ import { ArrowLeft } from "lucide-react";
 
 export const metadata = {
   alternates: { canonical: "/privacy" },
-  title: "Privacy Policy | ScreenToClean",
-  description: "Privacy policy for ScreenToClean.",
+  title: "Privacy Policy",
+  description: "How ScreenToClean handles your data: media is processed in your browser, saved projects stay in local browser storage, and there are no analytics or advertising trackers.",
 };
 
 export default function PrivacyPage() {

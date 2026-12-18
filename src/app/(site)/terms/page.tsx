@@ -3,8 +3,8 @@ import { ArrowLeft } from "lucide-react";
 
 export const metadata = {
   alternates: { canonical: "/terms" },
-  title: "Terms & Conditions | ScreenToClean",
-  description: "Terms and conditions for using ScreenToClean.",
+  title: "Terms & Conditions",
+  description: "Terms and conditions for using ScreenToClean, the free in-browser screenshot and screen recording editor.",
 };
 
 export default function TermsPage() {

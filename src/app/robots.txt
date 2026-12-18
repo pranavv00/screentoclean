@@ -1,3 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://screentoclean.vercel.app/sitemap.xml

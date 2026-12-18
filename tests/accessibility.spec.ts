@@ -17,3 +17,15 @@ for (const path of ["/", "/terms", "/privacy", "/editor"]) {
     expect(violations).toEqual([]);
   });
 }
+
+test("accessible landing page in dark mode", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, colorScheme: "dark" });
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  await page.addScriptTag({ content: axe.source });
+  const violations = await page.evaluate(async () =>
+    (await window.axe.run()).violations.map((rule) => [rule.id, rule.nodes.map((node) => node.target)]),
+  );
+  expect(violations).toEqual([]);
+  await page.close();
+});
