@@ -6,4 +6,6 @@ export const SITE_URL = (
 export const SITE_NAME = "ScreenToClean";
 export const SITE_DESCRIPTION =
   "Turn screenshots, screen recordings and code into polished product visuals in your browser. Backgrounds, browser frames, device mockups, annotations and redaction. Free, no account, nothing uploaded.";
-export const PUBLIC_PATHS = ["/", "/editor", "/privacy", "/terms"] as const;
+import { useCases } from "@/components/landing/useCases";
+
+export const PUBLIC_PATHS = ["/", "/editor", "/privacy", "/terms", "/changelog", ...useCases.map(({ slug }) => "/" + slug)];

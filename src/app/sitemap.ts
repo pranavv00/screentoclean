@@ -5,6 +5,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return PUBLIC_PATHS.map((path) => ({
     url: SITE_URL + path,
     changeFrequency: "weekly",
-    priority: path === "/" ? 1 : path === "/editor" ? 0.9 : 0.3,
+    priority: path === "/" ? 1 : path === "/editor" ? 0.9 : path === "/privacy" || path === "/terms" ? 0.3 : 0.6,
   }));
 }

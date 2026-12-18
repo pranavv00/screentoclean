@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { PUBLIC_PATHS, SITE_URL } from "../src/app/site";
+import { useCases } from "../src/components/landing/useCases";
 
 // The build and the test must agree on NEXT_PUBLIC_SITE_URL (both fall back to localhost).
 const origin = SITE_URL;
@@ -113,4 +114,43 @@ test("unknown routes show a helpful 404", async ({ page }) => {
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.locator('main a[href="/"]')).toBeVisible();
   await expect(page.locator('main a[href="/editor"]')).toBeVisible();
+});
+
+test.describe("use-case pages", () => {
+  const slugs = useCases.map(({ slug }) => "/" + slug);
+
+  test("each page has unique metadata, parseable JSON-LD, a loaded image and a working CTA", async ({ browser, baseURL, request }) => {
+    const page = await browser.newPage({ baseURL });
+    const titles = new Set<string>();
+    const descriptions = new Set<string>();
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    for (const path of slugs) {
+      expect((await page.goto(path))?.status(), path).toBe(200);
+      await expect(page.locator("h1")).toHaveCount(1);
+      titles.add(await page.title());
+      descriptions.add((await page.locator("meta[name=description]").getAttribute("content"))!);
+      expect(await page.locator("link[rel=canonical]").evaluate((link: HTMLLinkElement) => link.href)).toBe(origin + path);
+      expect(await page.locator('meta[property="og:image"]').getAttribute("content")).toBeTruthy();
+      const types = (await page.locator('script[type="application/ld+json"]').allTextContents())
+        .flatMap((text) => JSON.parse(text))
+        .map((node: { "@type": string }) => node["@type"]);
+      expect(types).toEqual(expect.arrayContaining(["HowTo", "FAQPage", "BreadcrumbList"]));
+      const image = page.locator("main figure img");
+      await expect(image).toHaveAttribute("width", /^\d+$/);
+      await expect(image).toHaveAttribute("height", /^\d+$/);
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+      const cta = page.locator('main a[href^="/editor"]').first();
+      const href = (await cta.getAttribute("href"))!;
+      expect((await request.get(href.split("#")[0])).status()).toBe(200);
+      expect(sitemap).toContain("<loc>" + origin + path + "</loc>");
+    }
+    expect(titles.size).toBe(slugs.length);
+    expect(descriptions.size).toBe(slugs.length);
+    await page.close();
+  });
+
+  test("an unknown use case returns 404", async ({ request }) => {
+    expect((await request.get("/not-a-real-use-case")).status()).toBe(404);
+  });
 });

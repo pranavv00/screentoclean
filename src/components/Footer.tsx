@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useCases } from "@/components/landing/useCases";
 
 const repo = "https://github.com/pranavv00/screentoclean";
 
@@ -10,7 +11,12 @@ const groups = [
       { href: "/#features", text: "Features" },
       { href: "/#how-it-works", text: "How it works" },
       { href: "/#faq", text: "FAQ" },
+      { href: "/changelog", text: "Changelog" },
     ],
+  },
+  {
+    label: "Guides",
+    links: useCases.map(({ slug, name }) => ({ href: "/" + slug, text: name })),
   },
   {
     label: "Legal",
@@ -31,7 +37,7 @@ const groups = [
 export default function Footer() {
   return (
     <footer className="border-t border-(--line) py-12">
-      <div className="max-w-[88rem] mx-auto px-6 sm:px-8 grid gap-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
+      <div className="max-w-[88rem] mx-auto px-6 sm:px-8 grid gap-10 sm:grid-cols-2 md:grid-cols-[2fr_1fr_1.4fr_1fr_1fr]">
         <div>
           <Link href="/" className="font-semibold tracking-tight">ScreenToClean</Link>
           <p className="mt-2 text-sm text-(--secondary) max-w-xs leading-relaxed">

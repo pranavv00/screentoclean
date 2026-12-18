@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { faqs, steps, useCases } from "./content";
+import { faqs, steps } from "./content";
+import { useCases } from "./useCases";
 
-const wrap = "max-w-[88rem] mx-auto px-4 sm:px-8";
-const heading = "text-3xl sm:text-4xl font-semibold tracking-[-.035em]";
+export const wrap = "max-w-[88rem] mx-auto px-4 sm:px-8";
+export const heading = "text-3xl sm:text-4xl font-semibold tracking-[-.035em]";
 
 export function HowItWorks() {
   return (
@@ -29,12 +30,14 @@ export function UseCases() {
   return (
     <section aria-labelledby="use-cases-title" className={wrap + " pt-24 md:pt-32"}>
       <div className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <h2 id="use-cases-title" className={heading}>People use it for</h2>
-        <ul className="flex flex-wrap gap-x-3 gap-y-2 text-xl sm:text-2xl font-medium tracking-tight leading-snug">
-          {useCases.map((item, index) => (
-            <li key={item}>
-              {item}
-              {index < useCases.length - 1 && <span className="ml-3 text-(--secondary)" aria-hidden="true">/</span>}
+        <h2 id="use-cases-title" className={heading}>Guides by job</h2>
+        <ul className="divide-y divide-(--line) border-y border-(--line)">
+          {useCases.map(({ slug, name, h1 }) => (
+            <li key={slug}>
+              <Link href={"/" + slug} className="group grid sm:grid-cols-[16rem_1fr] gap-1 sm:gap-4 py-3">
+                <span className="font-medium group-hover:underline underline-offset-4">{name}</span>
+                <span className="text-(--secondary)">{h1}</span>
+              </Link>
             </li>
           ))}
         </ul>
