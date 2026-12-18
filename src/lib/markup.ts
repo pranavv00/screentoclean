@@ -52,14 +52,24 @@ export function bounds({ x, y, w, h }: Box) {
   return { x: Math.min(x, x + w), y: Math.min(y, y + h), w: Math.abs(w), h: Math.abs(h) };
 }
 
+/** Averages `area` down to width×height by halving, so every source pixel contributes whatever the browser's scaler does. */
 function scaled(source: CanvasImageSource, area: Box, width: number, height: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width));
-  canvas.height = Math.max(1, Math.round(height));
-  const ctx = canvas.getContext("2d")!;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(source, area.x, area.y, area.w, area.h, 0, 0, canvas.width, canvas.height);
-  return canvas;
+  const target = { w: Math.max(1, Math.round(width)), h: Math.max(1, Math.round(height)) };
+  let from = source;
+  let region = area;
+  for (;;) {
+    const w = Math.max(target.w, Math.ceil(region.w / 2));
+    const h = Math.max(target.h, Math.ceil(region.h / 2));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(from, region.x, region.y, region.w, region.h, 0, 0, w, h);
+    if (w === target.w && h === target.h) return canvas;
+    from = canvas;
+    region = { x: 0, y: 0, w, h };
+  }
 }
 
 function contrast(color: string) {
