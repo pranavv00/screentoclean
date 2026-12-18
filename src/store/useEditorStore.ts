@@ -16,6 +16,12 @@ export type ShadowStyle = { color: string; offsetY: number };
 /** Screenshot card placement: scale factor, rotation in degrees, offset in % of canvas size. */
 export type CardTransform = { scale: number; rotate: number; x: number; y: number };
 export const IDENTITY_TRANSFORM: CardTransform = { scale: 1, rotate: 0, x: 0, y: 0 };
+/** Perspective tilt of the card in degrees, applied before `transform`; perspective distance in preview px. */
+export type Tilt = { x: number; y: number; perspective: number };
+export const FLAT_TILT: Tilt = { x: 0, y: 0, perspective: 1200 };
+export type LogoPosition = "tl" | "tr" | "bl" | "br";
+/** Brand logo as a data URL, width in preview px, width / height, opacity 0..1. Not transformed with the card. */
+export type Logo = { src: string; aspect: number; position: LogoPosition; size: number; opacity: number };
 
 interface EditorState {
   clip: Clip;
@@ -46,6 +52,12 @@ interface EditorState {
 
   transform: CardTransform;
   setTransform: (transform: CardTransform) => void;
+
+  tilt: Tilt;
+  setTilt: (tilt: Tilt) => void;
+
+  logo: Logo | null;
+  setLogo: (logo: Logo | null) => void;
 
   backgroundType: BackgroundType;
   setBackgroundType: (type: BackgroundType) => void;
@@ -176,6 +188,12 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   transform: IDENTITY_TRANSFORM,
   setTransform: (transform) => set({ transform }),
+
+  tilt: FLAT_TILT,
+  setTilt: (tilt) => set({ tilt }),
+
+  logo: null,
+  setLogo: (logo) => set({ logo }),
 
   backgroundType: "gradient",
   backgroundValue: defaultGradient,
