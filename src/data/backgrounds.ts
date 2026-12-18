@@ -92,6 +92,22 @@ export const backgroundPresets: BackgroundPreset[] = [
   { id: 'na4', name: 'Winter Fog', value: 'linear-gradient(135deg, #e6ddd4 0%, #c9c0b8 50%, #b8afa5 100%)', category: 'nature' },
   { id: 'na5', name: 'Cherry Blossom', value: 'linear-gradient(135deg, #fce4ec 0%, #f8bbd0 50%, #f48fb1 100%)', category: 'nature' },
 
+  // ── Studio (2026 additions) ─────────────────
+  { id: 'st1', name: 'Peach Fuzz', value: 'linear-gradient(135deg, #ffd3a5 0%, #fd6585 100%)', category: 'sunset' },
+  { id: 'st2', name: 'Lagoon', value: 'linear-gradient(160deg, #0093e9 0%, #80d0c7 100%)', category: 'ocean' },
+  { id: 'st3', name: 'Deep Sea', value: 'linear-gradient(135deg, #1e3c72 0%, #2a5298 100%)', category: 'ocean' },
+  { id: 'st4', name: 'Borealis', value: 'linear-gradient(120deg, #43e97b 0%, #38f9d7 50%, #4facfe 100%)', category: 'aurora' },
+  { id: 'st5', name: 'Violet Dusk', value: 'linear-gradient(135deg, #6a11cb 0%, #2575fc 100%)', category: 'aurora' },
+  { id: 'st6', name: 'Cyber Lime', value: 'linear-gradient(135deg, #0f0f0f 0%, #1f4037 50%, #99f2c8 100%)', category: 'neon' },
+  { id: 'st7', name: 'Hot Pink', value: 'linear-gradient(135deg, #f72585 0%, #7209b7 100%)', category: 'neon' },
+  { id: 'st8', name: 'Lavender Milk', value: 'linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%)', category: 'pastel' },
+  { id: 'st9', name: 'Mint Cream', value: 'linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%)', category: 'pastel' },
+  { id: 'st10', name: 'Cotton Candy', value: 'linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%)', category: 'pastel' },
+  { id: 'st11', name: 'Graphite', value: 'linear-gradient(135deg, #232526 0%, #414345 100%)', category: 'dark' },
+  { id: 'st12', name: 'Midnight Ink', value: 'linear-gradient(180deg, #0f2027 0%, #203a43 50%, #2c5364 100%)', category: 'dark' },
+  { id: 'st13', name: 'Ember', value: 'linear-gradient(135deg, #200122 0%, #6f0000 100%)', category: 'dark' },
+  { id: 'st14', name: 'Desert Sand', value: 'linear-gradient(135deg, #f6d365 0%, #fda085 100%)', category: 'nature' },
+
   // ── Minimal ─────────────────────────────────
   { id: 'mi1', name: 'Pure White', value: '#ffffff', category: 'minimal' },
   { id: 'mi2', name: 'Snow', value: '#f8f9fa', category: 'minimal' },

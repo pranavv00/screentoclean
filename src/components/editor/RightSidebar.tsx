@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, LayoutTemplate, Palette } from "lucide-react";
+import { Check, LayoutTemplate, Palette, Shuffle } from "lucide-react";
 import { useEditorStore } from "@/store/useEditorStore";
 import { backgroundCategories, backgroundPresets } from "@/data/backgrounds";
 import { masterPresets } from "@/data/presets";
@@ -46,6 +46,69 @@ function Swatch({ name, value }: { name: string; value: string }) {
   );
 }
 
+const pick = <T,>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)];
+
+export function shuffleStyle() {
+  useEditorStore.setState({
+    backgroundType: "gradient",
+    backgroundValue: pick(gradients).value,
+    padding: pick([48, 64, 80, 96]),
+    shadow: pick([20, 40, 60, 80]),
+    rounded: pick([8, 12, 16, 24]),
+    activePresetId: null,
+  });
+}
+
+function GradientBuilder() {
+  const [from, setFrom] = useState("#6a11cb");
+  const [to, setTo] = useState("#2575fc");
+  const [angle, setAngle] = useState(135);
+  const apply = (next: { from?: string; to?: string; angle?: number }) => {
+    const value = { from, to, angle, ...next };
+    setFrom(value.from);
+    setTo(value.to);
+    setAngle(value.angle);
+    useEditorStore
+      .getState()
+      .setBackgroundValue(`linear-gradient(${value.angle}deg, ${value.from} 0%, ${value.to} 100%)`);
+  };
+  return (
+    <details className={styles.transforms}>
+      <summary>Custom gradient</summary>
+      <div className={styles.row}>
+        <input
+          type="color"
+          aria-label="Gradient start color"
+          value={from}
+          onChange={(event) => apply({ from: event.target.value })}
+        />
+        <span
+          className="h-6 flex-1 rounded-md"
+          style={{ background: `linear-gradient(${angle}deg, ${from}, ${to})` }}
+        />
+        <input
+          type="color"
+          aria-label="Gradient end color"
+          value={to}
+          onChange={(event) => apply({ to: event.target.value })}
+        />
+      </div>
+      <label className="block">
+        Angle · {angle}°
+        <input
+          type="range"
+          aria-label="Gradient angle"
+          min={0}
+          max={360}
+          value={angle}
+          className="block w-full"
+          onChange={(event) => apply({ angle: event.currentTarget.valueAsNumber })}
+        />
+      </label>
+    </details>
+  );
+}
+
 function Backgrounds() {
   const type = useEditorStore((state) => state.backgroundType);
   const color = useEditorStore((state) => state.backgroundValue);
@@ -76,6 +139,7 @@ function Backgrounds() {
               ))}
             </select>
           </label>
+          <GradientBuilder />
           <div className={styles.grid}>
             {gradients
               .filter((bg) => category === "all" || bg.category === category)
@@ -158,6 +222,11 @@ export default function RightSidebar() {
         </button>
         <button aria-pressed={presets} onClick={() => setPresets(true)}>
           <LayoutTemplate /> Presets
+        </button>
+      </section>
+      <section>
+        <button className="w-full" title="Random background, padding, shadow and roundness" onClick={shuffleStyle}>
+          <Shuffle size={14} /> Shuffle style
         </button>
       </section>
       {presets ? <Presets /> : <Backgrounds />}
