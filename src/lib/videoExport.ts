@@ -13,7 +13,17 @@ import type {
   CardTransform,
   Watermark,
 } from "@/store/useEditorStore";
-import { DEVICE_ASPECT, FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, fitAspect, frameColors, frameKind } from "./composition";
+import {
+  DEVICE_ASPECT,
+  FRAME_FONT,
+  WATERMARK_FONT,
+  WATERMARK_MARGIN,
+  fitAspect,
+  frameColors,
+  frameKind,
+  hasShadow,
+  shadowColor,
+} from "./composition";
 
 interface Composition {
   includeAudio: boolean;
@@ -312,11 +322,11 @@ function drawScene(
     const r = 36 * scale;
 
     // shadow
-    if (shadow > 0) {
+    if (hasShadow(shadow, shadowStyle)) {
       ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.5)";
+      ctx.shadowColor = shadowColor(shadowStyle);
       ctx.shadowBlur = shadow * scale;
-      ctx.shadowOffsetY = 15 * scale;
+      ctx.shadowOffsetY = shadowStyle.offsetY * scale;
       ctx.fillStyle = "#080808";
       drawRoundedRect(ctx, phoneX, phoneY, phoneW, phoneH, r);
       ctx.fill();
@@ -367,11 +377,11 @@ function drawScene(
     const r = 20 * scale;
 
     // shadow
-    if (shadow > 0) {
+    if (hasShadow(shadow, shadowStyle)) {
       ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.5)";
+      ctx.shadowColor = shadowColor(shadowStyle);
       ctx.shadowBlur = shadow * scale;
-      ctx.shadowOffsetY = 15 * scale;
+      ctx.shadowOffsetY = shadowStyle.offsetY * scale;
       ctx.fillStyle = "#080808";
       drawRoundedRect(ctx, phoneX, phoneY, phoneW, phoneH, r);
       ctx.fill();
@@ -424,9 +434,11 @@ function drawScene(
 
       // Shadow
       ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.6)";
-      ctx.shadowBlur = (isFront ? shadow : shadow / 2) * scale;
-      ctx.shadowOffsetY = (isFront ? 20 : 10) * scale * factor;
+      if (hasShadow(shadow, shadowStyle)) {
+        ctx.shadowColor = shadowColor(shadowStyle);
+        ctx.shadowBlur = (isFront ? shadow : shadow / 2) * scale * factor;
+        ctx.shadowOffsetY = (isFront ? 1 : 0.5) * shadowStyle.offsetY * scale * factor;
+      }
       ctx.fillStyle = "#080808";
       drawRoundedRect(ctx, x, y, w, h, r);
       ctx.fill();
@@ -485,12 +497,12 @@ function drawScene(
     if (browserFrame === "arc") frameHeaderHeight = 40 * scale;
 
     const r = rounded * scale;
-    if (shadow > 0) {
+    if (hasShadow(shadow, shadowStyle)) {
       // Canvas shadows ignore the current transform; CSS box-shadow rotates and scales with the card.
       const { scale: k, rotate } = opts.transform;
       const angle = (rotate * Math.PI) / 180;
       const offset = shadowStyle.offsetY * scale * k;
-      ctx.shadowColor = shadowStyle.color + "80";
+      ctx.shadowColor = shadowColor(shadowStyle);
       ctx.shadowBlur = shadow * scale * k;
       ctx.shadowOffsetX = -Math.sin(angle) * offset;
       ctx.shadowOffsetY = Math.cos(angle) * offset;

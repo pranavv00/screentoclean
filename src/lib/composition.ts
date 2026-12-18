@@ -1,4 +1,4 @@
-import type { BrowserFrame } from "@/store/useEditorStore";
+import type { BrowserFrame, ShadowStyle } from "@/store/useEditorStore";
 
 /** Shared by the DOM preview and the Canvas-2D export so both render the same text. */
 export const WATERMARK_FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -26,3 +26,8 @@ export const DEVICE_ASPECT = { iphone: 9 / 19, ipad: 3 / 4 } as const;
 export function fitAspect(width: number, height: number, aspect: number) {
   return width / height > aspect ? { width: height * aspect, height } : { width, height: width / aspect };
 }
+
+/** Shadow colour for cards and devices: the chosen colour at 50% alpha, in both preview CSS and export canvas. */
+export const shadowColor = (style: ShadowStyle) => style.color + "80";
+/** Like CSS box-shadow, a shadow with no blur still shows when it is offset. */
+export const hasShadow = (blur: number, style: ShadowStyle) => blur > 0 || style.offsetY !== 0;

@@ -8,7 +8,7 @@ import { zoomAt } from "@/lib/clip";
 import Viewport from "./Viewport";
 import { UploadCloud, ZoomIn } from "lucide-react";
 import { generateMotionZoomKeyframes, zoomToTransform } from "@/lib/autoZoom";
-import { DEVICE_ASPECT, FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind } from "@/lib/composition";
+import { DEVICE_ASPECT, FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind, shadowColor } from "@/lib/composition";
 
 export default function CanvasArea({
   image,
@@ -207,14 +207,11 @@ export default function CanvasArea({
   const browserFrame = frameKind(frameStyle);
   const palette = frameColors(frameStyle);
   // Calculate dynamic background style
+  // The export keeps alpha for transparent and image backgrounds, so the preview shows a checkerboard under both.
   const bgStyle =
-    backgroundType === "transparent"
-      ? {
-          background: "repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px",
-        }
-      : backgroundType === "image"
-        ? { background: "#000" }
-        : { background: backgroundValue };
+    backgroundType === "transparent" || backgroundType === "image"
+      ? { background: "repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px" }
+      : { background: backgroundValue };
   const titleBar = frameTitle.trim() && (
     <span
       className="absolute inset-x-0 top-0 mx-auto h-8 w-1/2 truncate text-center leading-8 pointer-events-none"
@@ -420,7 +417,7 @@ export default function CanvasArea({
               <div
                 className="absolute h-[90%] aspect-[9/19] rounded-[36px] border-[8px] border-[#16161a] bg-black overflow-hidden transition-all duration-500 origin-center translate-x-[-55%] translate-y-[4%] scale-[0.88] opacity-80"
                 style={{
-                  boxShadow: `0px 10px ${shadow / 2}px rgba(0,0,0,0.5)`,
+                  boxShadow: `0px ${shadowStyle.offsetY / 2}px ${shadow / 2}px ${shadowColor(shadowStyle)}`,
                 }}
               >
                 {/* Notch */}
@@ -449,7 +446,7 @@ export default function CanvasArea({
               <div
                 className="absolute h-[90%] aspect-[9/19] rounded-[36px] border-[8px] border-[#16161a] bg-black overflow-hidden transition-all duration-500 origin-center translate-x-[55%] translate-y-[-4%] scale-[1] z-10"
                 style={{
-                  boxShadow: `0px 20px ${shadow}px rgba(0,0,0,0.6)`,
+                  boxShadow: `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowColor(shadowStyle)}`,
                 }}
               >
                 {/* Notch */}
@@ -478,10 +475,7 @@ export default function CanvasArea({
               ref={containerRef}
               className={`relative will-change-transform`}
               style={{
-                boxShadow:
-                  deviceMockup !== "none"
-                    ? "none"
-                    : `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowStyle.color}80`,
+                boxShadow: `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowColor(shadowStyle)}`,
                 overflow: "hidden",
                 maxWidth: "100%",
                 ...getDeviceStyles(),
