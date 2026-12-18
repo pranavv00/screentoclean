@@ -36,8 +36,8 @@ export default function Hero() {
             <Play size={16} aria-hidden="true" /> Try it with a sample
           </Link>
         </div>
-        <p className="mt-5 inline-flex items-center gap-1.5 text-(--secondary) text-[13px]">
-          <Lock size={14} aria-hidden="true" />
+        <p className="mt-5 text-(--secondary) text-[13px] text-balance">
+          <Lock size={14} aria-hidden="true" className="inline -mt-0.5 mr-1.5" />
           No account. No upload. Your images never leave your device.
         </p>
       </div>
