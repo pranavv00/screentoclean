@@ -179,7 +179,6 @@ export const MAX_COLUMNS = 160;
 const SCALE = 2;
 const MAX_CANVAS = 16384;
 const MIN_WIDTH = 420;
-const MAX_WIDTH = 1800;
 const PAD = 36;
 const BAR = 44;
 const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
@@ -207,8 +206,13 @@ function wrap(context: CanvasRenderingContext2D, text: string, width: number) {
       }
       line += word;
       while (context.measureText(line).width > width && line.length > 1) {
-        let cut = line.length - 1;
-        while (cut > 1 && context.measureText(line.slice(0, cut)).width > width) cut--;
+        // One pass over character widths; re-measuring every prefix was quadratic on long unbroken text.
+        let cut = 0;
+        for (let used = 0; cut < line.length - 1; cut++) {
+          used += context.measureText(line[cut]).width;
+          if (used > width) break;
+        }
+        cut = Math.max(1, cut);
         lines.push([{ text: line.slice(0, cut), type: "plain" }]);
         line = line.slice(cut);
       }
@@ -265,7 +269,8 @@ export function renderCodeCanvas(options: CodeImageOptions) {
 
   const gutter = options.lineNumbers && !text ? context.measureText(String(lines.length)).width + options.fontSize * 1.5 : 0;
   const longest = Math.max(0, ...lines.map((line) => context.measureText(line.map((t) => t.text).join("")).width));
-  const width = Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, longest + gutter + PAD * 2)));
+  // Wide enough for MAX_COLUMNS at any font size, so no line loses its end to the canvas edge.
+  const width = Math.round(Math.min(MAX_CANVAS / SCALE, Math.max(MIN_WIDTH, longest + gutter + PAD * 2)));
   const height = Math.round(chrome + PAD + lines.length * lineHeight + PAD * (titled ? 0.9 : 1));
 
   canvas.width = width * SCALE;
