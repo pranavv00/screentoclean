@@ -244,7 +244,13 @@ export default function CanvasArea({
   const ratio =
     aspectRatio === "auto" ? (deviceMockup === "none" ? null : "16/9") : aspectRatio.replace("custom:", "");
   const header = browserFrame === "arc" ? 40 : browserFrame === "none" ? 0 : 32;
-  const pad = image ? `min(${padding}px, 18cqw, 18cqh)` : "0px";
+  // Cap padding at 18% of the canvas box itself, so a wide, short canvas (X header on a phone) keeps room for
+  // the screenshot. Without a fixed ratio the box size depends on the padding, so cap against the stage instead.
+  const pad = !image
+    ? "0px"
+    : ratio
+      ? `min(${padding}px, 0.18 * min(100cqw, 100cqh * (${ratio})), 0.18 * min(100cqw / (${ratio}), 100cqh))`
+      : `min(${padding}px, 18cqw, 18cqh)`;
   const mediaRatio = source.width / source.height;
   const size = !image
     ? { width: "100%", height: "100%" }
