@@ -63,7 +63,7 @@ export default function Shortcuts({ close }: { close: () => void }) {
           <X size={16} />
         </button>
       </div>
-      <div className="overflow-auto p-4 grid gap-4">
+      <div className="overflow-auto p-4 grid gap-4" tabIndex={0} role="group" aria-label="Shortcut list">
         {groups.map((group) => (
           <section key={group.name}>
             <h3 className="font-semibold mb-2">{group.name}</h3>

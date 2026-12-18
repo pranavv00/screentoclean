@@ -56,11 +56,11 @@ function parseEntry(value: unknown, index: number): BackupEntry | string {
     return `${where} has a corrupted image.`;
   if ((source.base64.length * 3) / 4 > MAX_IMAGE_BYTES) return `${where} image is larger than 50 MB.`;
   // Keep only the style keys the editor knows, so a backup cannot set unrelated editor state.
-  // A value whose shape differs from the default is dropped too, so the editor never opens a malformed setting.
   const defaults: Record<string, unknown> = snapshot(useEditorStore.getInitialState());
-  const style = Object.fromEntries(
-    Object.entries(project.style).filter(([key, value]) => key in defaults && sameShape(value, defaults[key])),
-  );
+  const style = Object.fromEntries(Object.entries(project.style).filter(([key]) => key in defaults));
+  // Refuse a setting whose shape differs from the editor's own, so a project that cannot open is never stored.
+  const malformed = Object.keys(style).find((key) => !sameShape(style[key], defaults[key]));
+  if (malformed) return `${where} has an invalid "${malformed}" setting.`;
   return {
     project: {
       version: 1,
@@ -106,12 +106,23 @@ export async function exportBackup(items: Project[]): Promise<Backup> {
 }
 
 /** Stores every project in the backup under a fresh id, so importing never overwrites. */
+/** Stores every project, or none: each image must decode first. Returns the reason when nothing was stored. */
 export async function importBackup(backup: Backup) {
-  for (const { project, source } of backup.projects)
-    await writeProject(
-      { ...project, id: crypto.randomUUID() },
-      { type: source.type, bytes: base64ToBytes(source.base64) },
-    );
+  const sources = backup.projects.map(({ source }) => ({ type: source.type, bytes: base64ToBytes(source.base64) }));
+  for (const [index, source] of sources.entries()) {
+    const image = new Image();
+    image.src = URL.createObjectURL(new Blob([source.bytes], { type: source.type }));
+    try {
+      await image.decode();
+    } catch {
+      return `Project ${index + 1} has a corrupted image.`;
+    } finally {
+      URL.revokeObjectURL(image.src);
+    }
+  }
+  for (const [index, { project }] of backup.projects.entries())
+    await writeProject({ ...project, id: crypto.randomUUID() }, sources[index]);
+  return null;
 }
 
 export function download(backup: Backup, name: string) {

@@ -118,16 +118,22 @@ export default function Library() {
   }
   async function importFile(chosen: File) {
     if (chosen.size > MAX_BACKUP_BYTES) {
+      setNotice("");
       setError("This backup is larger than 200 MB and was not imported.");
       return;
     }
+    setNotice("");
     const backup = parseBackup(await chosen.text());
     if (typeof backup === "string") {
       setError(backup);
       return;
     }
     await perform(async () => {
-      await importBackup(backup);
+      const refused = await importBackup(backup);
+      if (refused) {
+        setError(refused);
+        return;
+      }
       await refresh();
       const count = backup.projects.length;
       setNotice(`Imported ${count} project${count === 1 ? "" : "s"}.`);
@@ -242,6 +248,7 @@ export default function Library() {
                 <input
                   autoFocus
                   aria-label="Rename project"
+                  maxLength={80}
                   className="flex-1 min-w-0 rounded-md border border-panel-border p-1"
                   defaultValue={item.name}
                   onKeyDown={(event) => {
@@ -251,7 +258,7 @@ export default function Library() {
                       setRenaming(null);
                     }
                     if (event.key !== "Enter") return;
-                    const name = event.currentTarget.value.trim() || "Untitled project";
+                    const name = event.currentTarget.value.trim().slice(0, 80) || "Untitled project";
                     setRenaming(null);
                     void perform(async () => {
                       if (projectId === item.id) useEditorStore.setState({ name });
