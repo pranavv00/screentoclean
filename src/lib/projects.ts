@@ -17,6 +17,8 @@ export function snapshot({
   border,
   shadowStyle,
   transform,
+  tilt,
+  logo,
   backgroundBlur,
   frameTitle,
 }: ReturnType<typeof useEditorStore.getState>) {
@@ -37,6 +39,8 @@ export function snapshot({
     border,
     shadowStyle,
     transform,
+    tilt,
+    logo,
     backgroundBlur,
     frameTitle,
   };

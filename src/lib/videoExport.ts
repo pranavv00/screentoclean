@@ -12,6 +12,8 @@ import type {
   ExportFormat,
   ShadowStyle,
   CardTransform,
+  Logo,
+  Tilt,
   Watermark,
 } from "@/store/useEditorStore";
 import {
@@ -23,6 +25,9 @@ import {
   frameColors,
   frameKind,
   hasShadow,
+  isTilted,
+  logoBox,
+  projectCardPoint,
   shadowColor,
 } from "./composition";
 
@@ -46,6 +51,10 @@ interface Composition {
   border: Border;
   shadowStyle: ShadowStyle;
   transform: CardTransform;
+  tilt: Tilt;
+  logo: Logo | null;
+  /** Decoded `logo.src`. */
+  logoImage?: HTMLImageElement;
   backgroundBlur: number;
   /** Decoded image for backgroundType "image". */
   backgroundImage?: HTMLImageElement;
@@ -193,6 +202,14 @@ function drawFrame(
   time: number,
 ) {
   drawScene(ctx, offCanvas, mediaEl, opts, scale, time);
+  const { logo, logoImage } = opts;
+  if (logo && logoImage) {
+    const box = logoBox(logo, offCanvas, scale);
+    ctx.save();
+    ctx.globalAlpha = logo.opacity;
+    ctx.drawImage(logoImage, box.x, box.y, box.width, box.height);
+    ctx.restore();
+  }
   const { watermark } = opts;
   if (!watermark?.text.trim()) return;
   const m = WATERMARK_MARGIN * scale;
@@ -237,6 +254,7 @@ function drawScene(
   opts: Composition,
   scale: number,
   time: number,
+  withBackground = true,
 ) {
   const {
     padding,
@@ -258,7 +276,9 @@ function drawScene(
   ctx.clearRect(0, 0, cw, ch);
 
   // 2) Draw background
-  if (backgroundType === "image" && opts.backgroundImage) {
+  if (!withBackground) {
+    // Card-only layer for the tilt warp.
+  } else if (backgroundType === "image" && opts.backgroundImage) {
     const blur = opts.backgroundBlur * scale;
     ctx.save();
     if (blur > 0) ctx.filter = `blur(${blur}px)`;
@@ -288,6 +308,17 @@ function drawScene(
   const contentH = auto ? opts.frameHeight * scale : ch - pad * 2;
   const contentX = (cw - contentW) / 2;
   const contentY = (ch - contentH) / 2;
+
+  if (deviceMockup === "none" && isTilted(opts.tilt)) {
+    drawTiltedCard(ctx, offCanvas, mediaEl, opts, scale, time, {
+      x: contentX,
+      y: contentY,
+      width: contentW,
+      height: contentH,
+    });
+    ctx.restore();
+    return;
+  }
 
   if (deviceMockup === "none") {
     // Same matrix as the preview's CSS `translate rotate scale` about the card centre.
@@ -657,6 +688,118 @@ function drawScene(
   }
 
   // Restore transform state
+  ctx.restore();
+}
+
+function surface(width: number, height: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable. Try a smaller output scale.");
+  return { canvas, ctx };
+}
+
+/**
+ * Draw the card flat on a layer, warp the layer through projectCardPoint with a triangle mesh, then draw the
+ * warped card with a screen-space shadow, as the preview's drop-shadow on the untransformed wrapper does.
+ */
+function drawTiltedCard(
+  ctx: CanvasRenderingContext2D,
+  offCanvas: HTMLCanvasElement,
+  mediaEl: HTMLVideoElement | HTMLImageElement,
+  opts: Composition,
+  scale: number,
+  time: number,
+  card: { x: number; y: number; width: number; height: number },
+) {
+  const { width: cw, height: ch } = offCanvas;
+  const flat = surface(cw, ch);
+  drawScene(
+    flat.ctx,
+    flat.canvas,
+    mediaEl,
+    {
+      ...opts,
+      tilt: { ...opts.tilt, x: 0, y: 0 },
+      transform: { scale: 1, rotate: 0, x: 0, y: 0 },
+      shadow: 0,
+      shadowStyle: { ...opts.shadowStyle, offsetY: 0 },
+    },
+    scale,
+    time,
+    false,
+  );
+  const zoom = zoomAt(opts.clip, opts.autoZoomKeyframes, time);
+  // A zoomed video card can spill past its box, so warp the whole layer then.
+  const source = zoom && zoom.scale > 1.01 ? { x: 0, y: 0, width: cw, height: ch } : card;
+  const x0 = Math.max(0, Math.floor(source.x) - 1);
+  const y0 = Math.max(0, Math.floor(source.y) - 1);
+  const x1 = Math.min(cw, Math.ceil(source.x + source.width) + 1);
+  const y1 = Math.min(ch, Math.ceil(source.y + source.height) + 1);
+  const n = Math.max(24, Math.ceil(Math.max(x1 - x0, y1 - y0) / 32));
+  const point = (i: number, j: number) => {
+    const sx = x0 + ((x1 - x0) * i) / n;
+    const sy = y0 + ((y1 - y0) * j) / n;
+    return { s: [sx, sy], d: projectCardPoint(sx, sy, card, offCanvas, opts.transform, opts.tilt, scale) };
+  };
+  const grid = Array.from({ length: n + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => point(i, j)));
+  const warped = surface(cw, ch);
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const [p00, p10, p01, p11] = [grid[j][i], grid[j][i + 1], grid[j + 1][i], grid[j + 1][i + 1]];
+      const sx = Math.max(0, Math.floor(p00.s[0]) - 2);
+      const sy = Math.max(0, Math.floor(p00.s[1]) - 2);
+      const sw = Math.min(cw, Math.ceil(p11.s[0]) + 2) - sx;
+      const sh = Math.min(ch, Math.ceil(p11.s[1]) + 2) - sy;
+      for (const triangle of [
+        [p00, p10, p11],
+        [p00, p11, p01],
+      ]) {
+        warpTriangle(warped.ctx, flat.canvas, triangle, [sx, sy, sw, sh]);
+      }
+    }
+  }
+  ctx.save();
+  if (hasShadow(opts.shadow, opts.shadowStyle)) {
+    ctx.shadowColor = shadowColor(opts.shadowStyle);
+    ctx.shadowBlur = opts.shadow * scale;
+    ctx.shadowOffsetY = opts.shadowStyle.offsetY * scale;
+  }
+  ctx.drawImage(warped.canvas, 0, 0);
+  ctx.restore();
+}
+
+/** Affine-map one source triangle onto its projected triangle, clipped 0.5px wider to hide mesh seams. */
+function warpTriangle(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLCanvasElement,
+  triangle: { s: number[]; d: number[] }[],
+  [sx, sy, sw, sh]: number[],
+) {
+  const [{ s: s0, d: d0 }, { s: s1, d: d1 }, { s: s2, d: d2 }] = triangle;
+  const [u1x, u1y, u2x, u2y] = [s1[0] - s0[0], s1[1] - s0[1], s2[0] - s0[0], s2[1] - s0[1]];
+  const [v1x, v1y, v2x, v2y] = [d1[0] - d0[0], d1[1] - d0[1], d2[0] - d0[0], d2[1] - d0[1]];
+  const det = u1x * u2y - u2x * u1y;
+  if (!det) return;
+  const a = (v1x * u2y - v2x * u1y) / det;
+  const b = (v1y * u2y - v2y * u1y) / det;
+  const c = (v2x * u1x - v1x * u2x) / det;
+  const d = (v2y * u1x - v1y * u2x) / det;
+  const e = d0[0] - a * s0[0] - c * s0[1];
+  const f = d0[1] - b * s0[0] - d * s0[1];
+  const mx = (d0[0] + d1[0] + d2[0]) / 3;
+  const my = (d0[1] + d1[1] + d2[1]) / 3;
+  ctx.save();
+  ctx.beginPath();
+  for (const [x, y] of [d0, d1, d2]) {
+    const length = Math.hypot(x - mx, y - my) || 1;
+    ctx.lineTo(x + (x - mx) / length, y + (y - my) / length);
+  }
+  ctx.closePath();
+  ctx.clip();
+  ctx.transform(a, b, c, d, e, f);
+  ctx.drawImage(image, sx, sy, sw, sh, sx, sy, sw, sh);
   ctx.restore();
 }
 

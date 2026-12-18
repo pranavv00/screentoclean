@@ -19,7 +19,16 @@ import {
   VolumeX,
   ZoomIn,
 } from "lucide-react";
-import { IDENTITY_TRANSFORM, useEditorStore, type WatermarkPosition } from "@/store/useEditorStore";
+import {
+  FLAT_TILT,
+  IDENTITY_TRANSFORM,
+  useEditorStore,
+  type LogoPosition,
+  type Tilt,
+  type WatermarkPosition,
+} from "@/store/useEditorStore";
+import BrandSwatches from "./BrandSwatches";
+import { useBrandColors, writeBrandColors } from "@/lib/brandColors";
 import { type AudioSource, startScreenRecording, stopScreenRecording } from "@/lib/screenRecorder";
 import { generateCursorZoomKeyframes } from "@/lib/autoZoom";
 import { CanvasSize, ImageAdjustments } from "./ImageAdjustments";
@@ -298,6 +307,7 @@ function StyleDetails() {
             onChange={(event) => setShadowStyle({ ...shadowStyle, color: event.target.value })}
           />
         </label>
+        <BrandSwatches label="Shadow" onPick={(color) => setShadowStyle({ ...shadowStyle, color })} />
         <label className="block">
           Vertical offset · {shadowStyle.offsetY}px
           <input
@@ -337,6 +347,7 @@ function StyleDetails() {
           <button onClick={() => setTransform(IDENTITY_TRANSFORM)}>Reset position</button>
         </Disclosure>
       )}
+      {deviceMockup === "none" && <TiltControls />}
       {deviceMockup === "none" && (
         <Disclosure title="Border">
           <label className={styles.row}>
@@ -348,6 +359,7 @@ function StyleDetails() {
               onChange={(event) => setBorder({ ...border, color: event.target.value })}
             />
           </label>
+          <BrandSwatches label="Border" onPick={(color) => setBorder({ ...border, color })} />
           <label className="block">
             Width · {border.width}px
             <input
@@ -400,6 +412,7 @@ function StyleDetails() {
             onChange={(event) => updateMark({ color: event.target.value })}
           />
         </label>
+        <BrandSwatches label="Watermark" onPick={(color) => updateMark({ color })} />
         <label className="block">
           Size · {mark.size}px
           <input
@@ -413,7 +426,181 @@ function StyleDetails() {
           />
         </label>
       </Disclosure>
+      <BrandKit />
     </>
+  );
+}
+
+const tiltPresets: [string, Pick<Tilt, "x" | "y">][] = [
+  ["Flat", { x: 0, y: 0 }],
+  ["Left", { x: 0, y: -22 }],
+  ["Right", { x: 0, y: 22 }],
+  ["Up", { x: 22, y: 0 }],
+  ["Isometric", { x: 24, y: -26 }],
+];
+
+function TiltControls() {
+  const tilt = useEditorStore((state) => state.tilt);
+  const { setTilt } = useEditorStore.getState();
+  const sliders = [
+    { key: "x", label: "Tilt vertical", min: -35, max: 35, step: 1, unit: "°" },
+    { key: "y", label: "Tilt horizontal", min: -35, max: 35, step: 1, unit: "°" },
+    { key: "perspective", label: "Perspective", min: 400, max: 3000, step: 50, unit: "px" },
+  ] as const;
+  return (
+    <Disclosure title="3D tilt">
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Tilt presets">
+        {tiltPresets.map(([name, value]) => (
+          <button
+            key={name}
+            aria-pressed={tilt.x === value.x && tilt.y === value.y}
+            onClick={() => setTilt({ ...tilt, ...value })}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {sliders.map(({ key, label, min, max, step, unit }) => (
+        <label key={key} className="block">
+          {label} · {tilt[key]}
+          {unit}
+          <input
+            type="range"
+            aria-label={label}
+            min={min}
+            max={max}
+            step={step}
+            className="block w-full"
+            value={tilt[key]}
+            onChange={(event) => setTilt({ ...tilt, [key]: event.currentTarget.valueAsNumber })}
+          />
+        </label>
+      ))}
+      <button onClick={() => setTilt(FLAT_TILT)}>Reset tilt</button>
+    </Disclosure>
+  );
+}
+
+const MAX_LOGO_BYTES = 512 * 1024;
+const logoPositions: [LogoPosition, string][] = [
+  ["tl", "Top left"],
+  ["tr", "Top right"],
+  ["bl", "Bottom left"],
+  ["br", "Bottom right"],
+];
+
+function BrandKit() {
+  const logo = useEditorStore((state) => state.logo);
+  const { setLogo } = useEditorStore.getState();
+  const colors = useBrandColors();
+  const [draft, setDraft] = useState("#6d5dfc");
+  const [error, setError] = useState("");
+  // The file input exists only while picking, so the page keeps a single file input.
+  const pick = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg,image/webp,image/svg+xml";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      if (file.size > MAX_LOGO_BYTES) {
+        setError("Choose a logo under 512 KB.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const src = String(reader.result);
+        const image = new Image();
+        image.src = src;
+        try {
+          await image.decode();
+        } catch {
+          setError("This browser could not open that image.");
+          return;
+        }
+        setError("");
+        const current = useEditorStore.getState().logo;
+        setLogo({
+          src,
+          aspect: image.naturalWidth / image.naturalHeight || 1,
+          position: current?.position ?? "tr",
+          size: current?.size ?? 64,
+          opacity: current?.opacity ?? 1,
+        });
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  };
+  return (
+    <Disclosure title="Brand kit">
+      <div className={styles.row}>
+        <button onClick={pick}>{logo ? "Replace logo" : "Add logo"}</button>
+        {logo && <button onClick={() => setLogo(null)}>Remove logo</button>}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {logo && (
+        <>
+          <label className={styles.row}>
+            Logo corner
+            <select
+              aria-label="Logo corner"
+              value={logo.position}
+              onChange={(event) => setLogo({ ...logo, position: event.target.value as LogoPosition })}
+            >
+              {logoPositions.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            Logo size · {logo.size}px
+            <input
+              type="range"
+              aria-label="Logo size"
+              min={16}
+              max={240}
+              className="block w-full"
+              value={logo.size}
+              onChange={(event) => setLogo({ ...logo, size: event.currentTarget.valueAsNumber })}
+            />
+          </label>
+          <label className="block">
+            Logo opacity · {Math.round(logo.opacity * 100)}%
+            <input
+              type="range"
+              aria-label="Logo opacity"
+              min={0.1}
+              max={1}
+              step={0.05}
+              className="block w-full"
+              value={logo.opacity}
+              onChange={(event) => setLogo({ ...logo, opacity: event.currentTarget.valueAsNumber })}
+            />
+          </label>
+        </>
+      )}
+      <div className={styles.row}>
+        <input type="color" aria-label="New brand color" value={draft} onChange={(event) => setDraft(event.target.value)} />
+        <button onClick={() => writeBrandColors([draft, ...colors])}>Save brand color</button>
+      </div>
+      {colors.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {colors.map((color) => (
+            <button
+              key={color}
+              aria-label={`Remove brand color ${color}`}
+              title={`Remove ${color}`}
+              className="h-5! w-5! min-w-0 rounded-full border border-white/20 p-0!"
+              style={{ background: color }}
+              onClick={() => writeBrandColors(colors.filter((other) => other !== color))}
+            />
+          ))}
+        </div>
+      )}
+    </Disclosure>
   );
 }
 

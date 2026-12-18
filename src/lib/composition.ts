@@ -1,4 +1,4 @@
-import type { BrowserFrame, ShadowStyle } from "@/store/useEditorStore";
+import type { BrowserFrame, CardTransform, Logo, ShadowStyle, Tilt } from "@/store/useEditorStore";
 
 /** Shared by the DOM preview and the Canvas-2D export so both render the same text. */
 export const WATERMARK_FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -31,3 +31,65 @@ export function fitAspect(width: number, height: number, aspect: number) {
 export const shadowColor = (style: ShadowStyle) => style.color + "80";
 /** Like CSS box-shadow, a shadow with no blur still shows when it is offset. */
 export const hasShadow = (blur: number, style: ShadowStyle) => blur > 0 || style.offsetY !== 0;
+
+export const isTilted = (tilt: Tilt) => tilt.x !== 0 || tilt.y !== 0;
+
+/** CSS for the card's perspective tilt. Rotate, scale and offset are applied after it, as in projectCardPoint. */
+export const tiltCss = (tilt: Tilt) => `perspective(${tilt.perspective}px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`;
+
+/**
+ * Where a point of the untransformed card lands on the canvas, in the order the preview's CSS applies it:
+ * `perspective rotateX rotateY` about the card centre, then scale, in-plane rotate and offset.
+ * `card` is the untransformed card box and `canvas` the canvas size, both in output px; `unit` is output px
+ * per preview px, so the preview-px perspective distance scales with the output.
+ */
+export function projectCardPoint(
+  px: number,
+  py: number,
+  card: { x: number; y: number; width: number; height: number },
+  canvas: { width: number; height: number },
+  transform: CardTransform,
+  tilt: Tilt,
+  unit: number,
+): [number, number] {
+  const cx = card.x + card.width / 2;
+  const cy = card.y + card.height / 2;
+  const a = (tilt.x * Math.PI) / 180;
+  const b = (tilt.y * Math.PI) / 180;
+  const x = px - cx;
+  const y = py - cy;
+  // rotateY, then rotateX, then perspective(d): w = 1 - z / d.
+  const z1 = -x * Math.sin(b);
+  const x2 = x * Math.cos(b);
+  const y2 = y * Math.cos(a) - z1 * Math.sin(a);
+  const z2 = y * Math.sin(a) + z1 * Math.cos(a);
+  const w = 1 - z2 / (tilt.perspective * unit);
+  const r = (transform.rotate * Math.PI) / 180;
+  const sx = (x2 / w) * transform.scale;
+  const sy = (y2 / w) * transform.scale;
+  return [
+    cx + (transform.x / 100) * canvas.width + sx * Math.cos(r) - sy * Math.sin(r),
+    cy + (transform.y / 100) * canvas.height + sx * Math.sin(r) + sy * Math.cos(r),
+  ];
+}
+
+/** The logo's box on a canvas of the given size; `unit` is canvas px per preview px. */
+export function logoBox(logo: Logo, canvas: { width: number; height: number }, unit: number) {
+  const m = WATERMARK_MARGIN * unit;
+  const width = logo.size * unit;
+  const height = width / logo.aspect;
+  return {
+    x: logo.position[1] === "l" ? m : canvas.width - m - width,
+    y: logo.position[0] === "t" ? m : canvas.height - m - height,
+    width,
+    height,
+  };
+}
+
+export async function decodeImage(src: string | undefined) {
+  if (!src) return undefined;
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  return image;
+}

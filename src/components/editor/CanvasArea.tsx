@@ -8,7 +8,18 @@ import { zoomAt } from "@/lib/clip";
 import Viewport from "./Viewport";
 import { UploadCloud, ZoomIn } from "lucide-react";
 import { generateMotionZoomKeyframes, zoomToTransform } from "@/lib/autoZoom";
-import { DEVICE_ASPECT, FRAME_FONT, WATERMARK_FONT, WATERMARK_MARGIN, frameColors, frameKind, shadowColor } from "@/lib/composition";
+import {
+  DEVICE_ASPECT,
+  FRAME_FONT,
+  WATERMARK_FONT,
+  WATERMARK_MARGIN,
+  frameColors,
+  frameKind,
+  isTilted,
+  logoBox,
+  shadowColor,
+  tiltCss,
+} from "@/lib/composition";
 
 export default function CanvasArea({
   image,
@@ -34,6 +45,8 @@ export default function CanvasArea({
     border,
     shadowStyle,
     transform,
+    tilt,
+    logo,
     backgroundBlur,
     frameTitle,
     videoPlaying,
@@ -48,6 +61,8 @@ export default function CanvasArea({
     deviceMockup,
   } = useEditorStore();
 
+  const tilted = deviceMockup === "none" && isTilted(tilt);
+  const tiltTransform = tilted ? tiltCss(tilt) : "";
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -189,7 +204,8 @@ export default function CanvasArea({
     let frame = 0;
     const draw = () => {
       const zoom = zoomAt(clip, autoZoomEnabled ? autoZoomKeyframes : undefined, video.currentTime);
-      container.style.transform = zoom ? zoomToTransform(zoom) : "none";
+      // The zoom applies inside the card's plane, before the tilt, as in the export.
+      container.style.transform = [tiltTransform, zoom && zoomToTransform(zoom)].filter(Boolean).join(" ") || "none";
       if (zoom && videoPlaying) frame = requestAnimationFrame(draw);
     };
     const seek = () => {
@@ -202,7 +218,7 @@ export default function CanvasArea({
       video.removeEventListener("seeked", seek);
       cancelAnimationFrame(frame);
     };
-  }, [autoZoomEnabled, autoZoomKeyframes, isVideo, image, deviceMockup, clip, videoPlaying]);
+  }, [autoZoomEnabled, autoZoomKeyframes, isVideo, image, deviceMockup, clip, videoPlaying, tiltTransform]);
 
   const browserFrame = frameKind(frameStyle);
   const palette = frameColors(frameStyle);
@@ -391,6 +407,22 @@ export default function CanvasArea({
               }}
             />
           )}
+          {image && logo && (
+            <div
+              role="img"
+              aria-label="Brand logo"
+              data-testid="brand-logo"
+              className="absolute pointer-events-none"
+              style={{
+                zIndex: 29,
+                ...(({ x, y, width, height }) => ({ left: x, top: y, width, height }))(
+                  logoBox(logo, canvasSize, 1),
+                ),
+                opacity: logo.opacity,
+                background: `url("${logo.src}") center / 100% 100% no-repeat`,
+              }}
+            />
+          )}
           {image && watermarkStyle && (
             <span data-testid="watermark" style={watermarkStyle}>
               {watermark?.text}
@@ -477,11 +509,21 @@ export default function CanvasArea({
               </div>
             </div>
           ) : (
+            <TiltShadow
+              filter={
+                tilted && (shadow > 0 || shadowStyle.offsetY !== 0)
+                  ? `drop-shadow(0px ${shadowStyle.offsetY}px ${shadow / 2}px ${shadowColor(shadowStyle)})`
+                  : tilted
+                    ? "none"
+                    : undefined
+              }
+            >
             <div
               ref={containerRef}
+              data-testid="screenshot-card"
               className={`relative will-change-transform`}
               style={{
-                boxShadow: `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowColor(shadowStyle)}`,
+                boxShadow: tilted ? undefined : `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowColor(shadowStyle)}`,
                 overflow: "hidden",
                 maxWidth: "100%",
                 ...getDeviceStyles(),
@@ -490,6 +532,8 @@ export default function CanvasArea({
                   translate: `${(transform.x / 100) * canvasSize.width}px ${(transform.y / 100) * canvasSize.height}px`,
                   rotate: `${transform.rotate}deg`,
                   scale: `${transform.scale}`,
+                  // Applied before translate, rotate and scale, like projectCardPoint.
+                  ...(tilted && !isVideo && { transform: tiltTransform }),
                 }),
               }}
             >
@@ -573,10 +617,28 @@ export default function CanvasArea({
                 <img src={image} alt="Uploaded screenshot" className={imageClass} />
               )}
             </div>
+            </TiltShadow>
           )}
         </div>
       </Viewport>
       {isVideo && <Timeline key={`timeline-${image}`} media={videoRef} hidden={preview} />}
+    </div>
+  );
+}
+
+/**
+ * While tilted, the shadow is cast by the projected card on the untransformed wrapper, matching the export,
+ * which blurs the warped silhouette. `filter` undefined means no tilt: render the card alone.
+ */
+function TiltShadow({ filter, children }: { filter: string | undefined; children: React.ReactNode }) {
+  if (filter === undefined) return children;
+  return (
+    <div
+      data-testid="tilt-shadow"
+      className="grid place-items-center w-full h-full min-w-0 min-h-0"
+      style={{ filter: filter === "none" ? undefined : filter }}
+    >
+      {children}
     </div>
   );
 }

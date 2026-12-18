@@ -7,6 +7,7 @@ import { presetStyle, readMyPresets, writeMyPresets, type MyPreset } from "@/lib
 import { useEditorStore } from "@/store/useEditorStore";
 import { backgroundCategories, backgroundPresets } from "@/data/backgrounds";
 import { masterPresets } from "@/data/presets";
+import BrandSwatches from "./BrandSwatches";
 import styles from "./Inspector.module.css";
 
 const gradients = backgroundPresets.filter((bg) => !bg.value.startsWith("#"));
@@ -262,6 +263,7 @@ function Backgrounds() {
             />
             <span className="uppercase font-mono">{color}</span>
           </label>
+          <BrandSwatches label="Background" onPick={(value) => useEditorStore.getState().setBackgroundValue(value)} />
           <div className={styles.colors}>
             {colors.map((value) => (
               <Swatch key={value} name={value} value={value} />

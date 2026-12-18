@@ -1,6 +1,7 @@
 "use client";
 
 import { outputSize } from "@/lib/imageAdjustments";
+import { decodeImage } from "@/lib/composition";
 import Library from "./Library";
 import type { BatchMode } from "./BatchExport";
 import type { ExportSettings } from "@/lib/batch";
@@ -57,6 +58,9 @@ export async function compositionOptions(
     border,
     shadowStyle,
     transform,
+    tilt: state.tilt,
+    logo: state.logo,
+    logoImage: await decodeImage(state.logo?.src),
     backgroundBlur,
     backgroundImage,
     frameTitle,
