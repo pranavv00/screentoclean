@@ -42,7 +42,11 @@ export default function Commands({ commands, close }: { commands: Command[]; clo
           }}
           onKeyDown={(event) => {
             if (!results.length) return;
-            if (event.key === "Enter") execute(results[index] ?? results[0]);
+            if (event.key === "Enter") {
+              // Closing returns focus to the opener at once; an unprevented Enter would then press it too.
+              event.preventDefault();
+              execute(results[index] ?? results[0]);
+            }
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
               setIndex((index + (event.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
