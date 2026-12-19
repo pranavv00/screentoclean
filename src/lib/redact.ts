@@ -58,6 +58,10 @@ const some =
     Array.from(text.matchAll(pattern), (m) => m[0]).some(valid);
 
 /** Each `test` answers "does this text contain the secret", so a line can be shrunk to the words that hold it. */
+/** OCR splits a PEM armor's dashes into separate tokens or reads them as other dashes, so only the words are required. */
+const pemBegin = /\bBEGIN\s+(?:[A-Z0-9]+\s+)*PRIVATE\s+KEY\b/i;
+const pemEnd = /\bEND\s+(?:[A-Z0-9]+\s+)*PRIVATE\s+KEY\b/i;
+
 export const detectors = [
   {
     id: "email",
@@ -124,7 +128,7 @@ export const detectors = [
     id: "private-key",
     extend: "line",
     label: "Private key",
-    test: (t: string) => /-{3,}\s*BEGIN [A-Z ]*PRIVATE KEY/i.test(t),
+    test: (t: string) => pemBegin.test(t),
   },
   {
     id: "secret-label",
@@ -220,14 +224,14 @@ export function findSensitive(
   // A private key spans lines: everything from its BEGIN line to its END line is the secret, not only the header.
   let insideKey = false;
   for (const line of lines) {
-    const begins = /-{3,}\s*BEGIN [A-Z ]*PRIVATE KEY/i.test(line.text);
+    const begins = pemBegin.test(line.text);
     if (insideKey && !begins)
       results.push({
         ...padded([line.bbox], width, height),
         detector: "private-key",
         checked: true,
       });
-    if (/-{3,}\s*END [A-Z ]*PRIVATE KEY/i.test(line.text)) insideKey = false;
+    if (pemEnd.test(line.text)) insideKey = false;
     else if (begins) insideKey = true;
     for (const detector of detectors) {
       const { id, test } = detector;
