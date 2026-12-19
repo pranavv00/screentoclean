@@ -825,23 +825,28 @@ function drawTiltedCard(
     return { s: [sx, sy], d: projectCardPoint(sx, sy, card, offCanvas, opts.transform, opts.tilt, scale) };
   };
   const grid = Array.from({ length: n + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => point(i, j)));
-  const warped = surface(cw, ch);
-  warped.ctx.globalCompositeOperation = "lighter";
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      const [p00, p10, p01, p11] = [grid[j][i], grid[j][i + 1], grid[j + 1][i], grid[j + 1][i + 1]];
-      const sx = Math.max(-ox, Math.floor(p00.s[0]) - 2);
-      const sy = Math.max(-oy, Math.floor(p00.s[1]) - 2);
-      const sw = Math.min(flat.canvas.width - ox, Math.ceil(p11.s[0]) + 2) - sx;
-      const sh = Math.min(flat.canvas.height - oy, Math.ceil(p11.s[1]) + 2) - sy;
-      for (const triangle of [
-        [p00, p10, p11],
-        [p00, p11, p01],
-      ]) {
-        warpTriangle(warped.ctx, flat.canvas, triangle, [sx, sy, sw, sh], ox, oy);
+  const warp = (layer: HTMLCanvasElement) => {
+    const warped = surface(cw, ch);
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const [p00, p10, p01, p11] = [grid[j][i], grid[j][i + 1], grid[j + 1][i], grid[j + 1][i + 1]];
+        const sx = Math.max(-ox, Math.floor(p00.s[0]) - 2);
+        const sy = Math.max(-oy, Math.floor(p00.s[1]) - 2);
+        const sw = Math.min(layer.width - ox, Math.ceil(p11.s[0]) + 2) - sx;
+        const sh = Math.min(layer.height - oy, Math.ceil(p11.s[1]) + 2) - sy;
+        for (const triangle of [
+          [p00, p10, p11],
+          [p00, p11, p01],
+        ]) {
+          warpTriangle(warped.ctx, layer, triangle, [sx, sy, sw, sh], ox, oy);
+        }
       }
     }
-  }
+    return warped;
+  };
+  // A video card is opaque, so the overlapping mesh triangles redraw identical pixels. An image may be translucent,
+  // where overlaps would blend twice and darken the seams: warp it as two opaque layers instead.
+  const warped = mediaEl instanceof HTMLImageElement ? warpTranslucent(flat.canvas, warp) : warp(flat.canvas);
   ctx.save();
   if (hasShadow(opts.shadow, opts.shadowStyle)) {
     ctx.shadowColor = shadowColor(opts.shadowStyle);
@@ -853,10 +858,44 @@ function drawTiltedCard(
 }
 
 /**
- * Affine-map one source triangle onto its projected triangle, clipped exactly to it. The caller composites with
- * "lighter": where two triangles share an edge their antialiased coverages add up to one, so seams vanish without
- * overlapping coverage that would darken translucent pixels.
+ * Warp a translucent layer without double-blending where mesh triangles overlap: warp its premultiplied colour over
+ * black and its alpha as grey, both opaque so an overlap only redraws the same pixel, then divide colour by alpha.
  */
+function warpTranslucent(
+  layer: HTMLCanvasElement,
+  warp: (layer: HTMLCanvasElement) => { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D },
+) {
+  const opaque = (paint: (ctx: CanvasRenderingContext2D) => void) => {
+    const result = surface(layer.width, layer.height);
+    paint(result.ctx);
+    result.ctx.globalCompositeOperation = "destination-over";
+    result.ctx.fillStyle = "#000";
+    result.ctx.fillRect(0, 0, layer.width, layer.height);
+    return warp(result.canvas);
+  };
+  const color = opaque((ctx) => ctx.drawImage(layer, 0, 0));
+  const alpha = opaque((ctx) => {
+    ctx.drawImage(layer, 0, 0);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, layer.width, layer.height);
+  });
+  const { width, height } = color.canvas;
+  const image = color.ctx.getImageData(0, 0, width, height);
+  const coverage = alpha.ctx.getImageData(0, 0, width, height).data;
+  const px = image.data;
+  for (let i = 0; i < px.length; i += 4) {
+    // Both layers share the mesh's edge coverage in their own alpha channel; grey carries the card's alpha.
+    const a = coverage[i];
+    px[i + 3] = Math.round((a * px[i + 3]) / 255);
+    if (!a) continue;
+    for (let c = 0; c < 3; c++) px[i + c] = Math.min(255, Math.round((px[i + c] * 255) / a));
+  }
+  color.ctx.putImageData(image, 0, 0);
+  return color;
+}
+
+/** Affine-map one source triangle onto its projected triangle, clipped 0.5px wider to hide mesh seams. */
 function warpTriangle(
   ctx: CanvasRenderingContext2D,
   image: HTMLCanvasElement,
@@ -876,9 +915,14 @@ function warpTriangle(
   const d = (v2y * u1x - v1y * u2x) / det;
   const e = d0[0] - a * s0[0] - c * s0[1];
   const f = d0[1] - b * s0[0] - d * s0[1];
+  const mx = (d0[0] + d1[0] + d2[0]) / 3;
+  const my = (d0[1] + d1[1] + d2[1]) / 3;
   ctx.save();
   ctx.beginPath();
-  for (const [x, y] of [d0, d1, d2]) ctx.lineTo(x, y);
+  for (const [x, y] of [d0, d1, d2]) {
+    const length = Math.hypot(x - mx, y - my) || 1;
+    ctx.lineTo(x + (x - mx) / length, y + (y - my) / length);
+  }
   ctx.closePath();
   ctx.clip();
   ctx.transform(a, b, c, d, e, f);
@@ -1050,13 +1094,22 @@ export async function exportVideo(
       };
       videoElement.onerror = () => reject(new Error("Cannot read this video. Check the file and its codec."));
       videoElement.onended = finish;
+      // A detached video can report data before drawImage sees its first frame, which recorded the empty card as
+      // the opening frames. Start recording only once a frame has been presented.
       const play = () =>
         videoElement
           .play()
           .then(() => {
-            if (events.signal.aborted) return;
-            recorder.start();
-            renderLoop();
+            let started = false;
+            const begin = () => {
+              if (started || events.signal.aborted) return;
+              started = true;
+              recorder.start();
+              renderLoop();
+            };
+            const presented = "requestVideoFrameCallback" in videoElement;
+            if (presented) videoElement.requestVideoFrameCallback(begin);
+            setTimeout(begin, presented ? 500 : 0);
           })
           .catch(reject);
       // Wait for decoded frame data, not just metadata: drawing earlier records the empty card as frame zero.

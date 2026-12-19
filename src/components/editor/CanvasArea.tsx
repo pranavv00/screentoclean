@@ -220,7 +220,9 @@ export default function CanvasArea({
     const draw = () => {
       const zoom = zoomAt(clip, autoZoomEnabled ? autoZoomKeyframes : undefined, video.currentTime);
       // The zoom applies inside the card's plane, before the tilt, as in the export.
-      container.style.transform = [tiltTransform, zoom && zoomToTransform(zoom)].filter(Boolean).join(" ") || "none";
+      // zoomToTransform returns "none" below 1.01x, which is invalid after the tilt functions, so drop it.
+      const parts = [tiltTransform, zoom ? zoomToTransform(zoom) : ""].filter((part) => part && part !== "none");
+      container.style.transform = parts.join(" ") || "none";
       if (zoom && videoPlaying) frame = requestAnimationFrame(draw);
     };
     const seek = () => {
