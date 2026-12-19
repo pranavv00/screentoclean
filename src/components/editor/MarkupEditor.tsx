@@ -1,4 +1,5 @@
 import Scan from "./Scan";
+import BrandSwatches from "./BrandSwatches";
 import { detectors, type Finding } from "@/lib/redact";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Lock, Trash2, Unlock, X } from "lucide-react";
@@ -28,18 +29,21 @@ const dashable = new Set<Layer["kind"]>(["Line", "Arrow", "Box", "Ellipse"]);
 
 function Palette({ value, change }: { value: string; change: (color: string) => void }) {
   return (
-    <div className="flex flex-wrap gap-1" role="group" aria-label="Preset colors">
-      {swatches.map((swatch) => (
-        <button
-          key={swatch}
-          title={swatch}
-          aria-label={"Color " + swatch}
-          aria-pressed={value.toLowerCase() === swatch}
-          onClick={() => change(swatch)}
-          style={{ background: swatch, width: 22, height: 22, padding: 0, border: "1px solid #8888" }}
-        />
-      ))}
-    </div>
+    <>
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Preset colors">
+        {swatches.map((swatch) => (
+          <button
+            key={swatch}
+            title={swatch}
+            aria-label={"Color " + swatch}
+            aria-pressed={value.toLowerCase() === swatch}
+            onClick={() => change(swatch)}
+            style={{ background: swatch, width: 22, height: 22, padding: 0, border: "1px solid #8888" }}
+          />
+        ))}
+      </div>
+      <BrandSwatches label="Annotation" onPick={change} />
+    </>
   );
 }
 function Sizes({
@@ -114,6 +118,8 @@ export default function MarkupEditor({
   function removeSelection() {
     commit(layers.filter((_, i) => !selection.includes(i)));
     select(-1);
+    // The Delete button unmounts with the selection; keep focus in the dialog so ⌘/Ctrl Z still reaches it.
+    dialog.current?.focus();
   }
 
   function commit(next: Layer[], area = crop) {
@@ -157,7 +163,13 @@ export default function MarkupEditor({
         if (results.length) event.preventDefault();
       }}
       onKeyDown={(event) => {
-        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+        const { target } = event;
+        if (
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLTextAreaElement ||
+          target instanceof HTMLSelectElement
+        )
+          return;
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
           event.preventDefault();
           move(event.shiftKey);
@@ -450,12 +462,7 @@ export default function MarkupEditor({
                 <button
                   title="Delete layer"
                   disabled={layer.locked}
-                  onClick={() => {
-                    commit(layers.filter((item) => item !== layer));
-                    select(-1);
-                    // This button unmounts with the layer; keep focus in the dialog so ⌘/Ctrl Z still reaches it.
-                    dialog.current?.focus();
-                  }}
+                  onClick={removeSelection}
                 >
                   <Trash2 />
                 </button>
