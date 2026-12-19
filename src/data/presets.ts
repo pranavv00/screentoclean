@@ -4,7 +4,7 @@
  * rounded corners, browser frame, and aspect ratio all at once.
  */
 
-import type { BackgroundType, BrowserFrame, AspectRatio } from '@/store/useEditorStore';
+import type { BackgroundType, BrowserFrame, AspectRatio, DeviceMockup, DeviceBezel, Headline } from '@/store/useEditorStore';
 
 export interface MasterPreset {
   id: string;
@@ -19,8 +19,21 @@ export interface MasterPreset {
     rounded: number;
     browserFrame: BrowserFrame;
     aspectRatio: AspectRatio;
+    deviceMockup?: DeviceMockup;
+    deviceBezel?: DeviceBezel;
+    headline?: Headline;
   };
 }
+
+const storeHeadline = (title: string, color = '#ffffff'): Headline => ({
+  title,
+  subtitle: 'Edit this text in the Headline section',
+  position: 'top',
+  align: 'center',
+  color,
+  size: 44,
+  weight: 800,
+});
 
 export const masterPresets: MasterPreset[] = [
   {
@@ -231,6 +244,58 @@ export const masterPresets: MasterPreset[] = [
       rounded: 10,
       browserFrame: 'none',
       aspectRatio: 'auto',
+    },
+  },
+  {
+    id: 'app-store-shot',
+    name: 'App Store shot',
+    description: 'iPhone 6.9" screenshot with a headline',
+    thumbnail: 'linear-gradient(160deg, #1d4ed8 0%, #7c3aed 100%)',
+    settings: {
+      backgroundType: 'gradient',
+      backgroundValue: 'linear-gradient(160deg, #1d4ed8 0%, #7c3aed 100%)',
+      padding: 48,
+      shadow: 40,
+      rounded: 16,
+      browserFrame: 'none',
+      aspectRatio: 'custom:1290/2796',
+      deviceMockup: 'iphone',
+      headline: storeHeadline('Your app, at its best'),
+    },
+  },
+  {
+    id: 'play-store-shot',
+    name: 'Play Store shot',
+    description: 'Google Play phone screenshot with a headline',
+    thumbnail: 'linear-gradient(160deg, #059669 0%, #0e7490 100%)',
+    settings: {
+      backgroundType: 'gradient',
+      backgroundValue: 'linear-gradient(160deg, #059669 0%, #0e7490 100%)',
+      padding: 48,
+      shadow: 40,
+      rounded: 16,
+      browserFrame: 'none',
+      aspectRatio: 'custom:1080/1920',
+      deviceMockup: 'android',
+      headline: storeHeadline('Everything in one tap'),
+    },
+  },
+  {
+    id: 'laptop-hero',
+    name: 'Laptop hero',
+    description: 'Laptop mockup on a light backdrop for landing pages',
+    thumbnail: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)',
+    settings: {
+      backgroundType: 'gradient',
+      backgroundValue: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)',
+      padding: 64,
+      shadow: 50,
+      rounded: 16,
+      browserFrame: 'none',
+      aspectRatio: 'custom:2880/1800',
+      deviceMockup: 'macbook',
+      deviceBezel: 'light',
+      headline: { ...storeHeadline('Ship faster', '#0f172a'), subtitle: '' },
     },
   },
 ];

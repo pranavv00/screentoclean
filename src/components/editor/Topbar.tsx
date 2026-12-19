@@ -1,7 +1,7 @@
 "use client";
 
 import { outputSize } from "@/lib/imageAdjustments";
-import { decodeImage } from "@/lib/composition";
+import { decodeImage, layoutHeadline } from "@/lib/composition";
 import Library from "./Library";
 import type { BatchMode } from "./BatchExport";
 import type { ExportSettings } from "@/lib/batch";
@@ -64,6 +64,13 @@ export async function compositionOptions(
     backgroundBlur,
     backgroundImage,
     frameTitle,
+    deviceBezel: state.deviceBezel,
+    headline: state.headline,
+    headlineLayout: layoutHeadline(
+      state.headline,
+      preview.offsetWidth,
+      parseFloat(getComputedStyle(preview).paddingLeft),
+    ),
   };
 }
 

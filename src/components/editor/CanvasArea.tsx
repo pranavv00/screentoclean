@@ -13,6 +13,11 @@ import {
   FRAME_FONT,
   WATERMARK_FONT,
   WATERMARK_MARGIN,
+  bezelColors,
+  canvasBoxStyle,
+  drawnDevice,
+  headlineFont,
+  layoutHeadline,
   frameColors,
   frameKind,
   isTilted,
@@ -59,19 +64,27 @@ export default function CanvasArea({
     isAnalyzingZoom,
     setIsAnalyzingZoom,
     deviceMockup,
+    deviceBezel,
+    headline,
   } = useEditorStore();
+  const bezel = bezelColors(deviceBezel);
+  const device = drawnDevice(deviceMockup);
 
   const tilted = deviceMockup === "none" && isTilted(tilt);
   const tiltTransform = tilted ? tiltCss(tilt) : "";
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
-  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0, padding: 0 });
   useEffect(() => {
     const preview = previewRef.current;
     if (!preview) return;
     const observer = new ResizeObserver(() =>
-      setCanvasSize({ width: preview.offsetWidth, height: preview.offsetHeight }),
+      setCanvasSize({
+        width: preview.offsetWidth,
+        height: preview.offsetHeight,
+        padding: parseFloat(getComputedStyle(preview).paddingLeft) || 0,
+      }),
     );
     observer.observe(preview);
     return () => observer.disconnect();
@@ -257,30 +270,18 @@ export default function CanvasArea({
             : { left: "50%", transform: "translateX(-50%)" }),
       }
     : null;
-  const ratio =
-    aspectRatio === "auto" ? (deviceMockup === "none" ? null : "16/9") : aspectRatio.replace("custom:", "");
   const header = browserFrame === "arc" ? 40 : browserFrame === "none" ? 0 : 32;
-  // Cap padding at 18% of the canvas box itself, so a wide, short canvas (X header on a phone) keeps room for
-  // the screenshot. Without a fixed ratio the box size depends on the padding, so cap against the stage instead.
-  const pad = !image
-    ? "0px"
-    : ratio
-      ? `min(${padding}px, 0.18 * min(100cqw, 100cqh * (${ratio})), 0.18 * min(100cqw / (${ratio}), 100cqh))`
-      : `min(${padding}px, 18cqw, 18cqh)`;
-  const mediaRatio = source.width / source.height;
-  const size = !image
-    ? { width: "100%", height: "100%" }
-    : ratio
-      ? {
-          aspectRatio: ratio,
-          width: `min(100cqw, 100cqh * ${ratio})`,
-        }
-      : source.url === image && mediaRatio
-        ? {
-            width: `min(100cqw, ${source.width}px + 2 * ${pad}, (100cqh - 2 * ${pad} - ${header}px) * ${mediaRatio} + 2 * ${pad})`,
-            height: `min(100cqh, ${source.height + header}px + 2 * ${pad}, (100cqw - 2 * ${pad}) / ${mediaRatio} + 2 * ${pad} + ${header}px)`,
-          }
-        : { width: "100%", height: "100%" };
+  const headlineLayout = image ? layoutHeadline(headline, canvasSize.width, canvasSize.padding) : null;
+  const box = image
+    ? canvasBoxStyle(
+        aspectRatio,
+        deviceMockup,
+        padding,
+        header,
+        source.url === image ? source : null,
+        headline && headlineLayout && { position: headline.position, band: headlineLayout.band },
+      )
+    : { padding: "0px", width: "100%", height: "100%" };
 
   const getDeviceStyles = (): React.CSSProperties => {
     if (deviceMockup === "iphone" || deviceMockup === "ipad") {
@@ -290,7 +291,7 @@ export default function CanvasArea({
         aspectRatio: `${aspect}`,
         width: `min(100cqw, 100cqh * ${aspect})`,
         height: "auto",
-        border: deviceMockup === "iphone" ? "10px solid #16161a" : "18px solid #1e1e24",
+        border: `${deviceMockup === "iphone" ? 10 : 18}px solid ${bezel.body}`,
         borderRadius: deviceMockup === "iphone" ? "36px" : "20px",
         backgroundColor: "#000",
         boxSizing: "border-box",
@@ -387,8 +388,7 @@ export default function CanvasArea({
           className="relative grid place-items-center shrink-0 overflow-hidden"
           style={{
             ...bgStyle,
-            padding: pad,
-            ...size,
+            ...box,
             // Device mockups size themselves against this box's content area.
             ...(isMockup && { containerType: "size" }),
           }}
@@ -423,6 +423,34 @@ export default function CanvasArea({
               }}
             />
           )}
+          {headline && headlineLayout && (
+            <div
+              data-testid="headline"
+              className="absolute pointer-events-none"
+              style={{
+                zIndex: 28,
+                left: canvasSize.padding,
+                width: headlineLayout.width,
+                [headline.position]: canvasSize.padding,
+                color: headline.color,
+                textAlign: headline.align,
+              }}
+            >
+              {headlineLayout.lines.map((line, index) => (
+                <div
+                  key={index}
+                  style={{
+                    whiteSpace: "pre",
+                    font: headlineFont(line.weight, line.size),
+                    height: line.height,
+                    lineHeight: `${line.height}px`,
+                  }}
+                >
+                  {line.text}
+                </div>
+              ))}
+            </div>
+          )}
           {image && watermarkStyle && (
             <span data-testid="watermark" style={watermarkStyle}>
               {watermark?.text}
@@ -453,8 +481,9 @@ export default function CanvasArea({
             >
               {/* Back phone */}
               <div
-                className="absolute h-[90%] aspect-[9/19] rounded-[36px] border-[8px] border-[#16161a] bg-black overflow-hidden transition-all duration-500 origin-center translate-x-[-55%] translate-y-[4%] scale-[0.88] opacity-80"
+                className="absolute h-[90%] aspect-[9/19] rounded-[36px] border-[8px] bg-black overflow-hidden transition-all duration-500 origin-center translate-x-[-55%] translate-y-[4%] scale-[0.88] opacity-80"
                 style={{
+                  borderColor: bezel.body,
                   boxShadow: `0px ${shadowStyle.offsetY / 2}px ${shadow / 2}px ${shadowColor(shadowStyle)}`,
                 }}
               >
@@ -482,8 +511,9 @@ export default function CanvasArea({
 
               {/* Front phone */}
               <div
-                className="absolute h-[90%] aspect-[9/19] rounded-[36px] border-[8px] border-[#16161a] bg-black overflow-hidden transition-all duration-500 origin-center translate-x-[55%] translate-y-[-4%] scale-[1] z-10"
+                className="absolute h-[90%] aspect-[9/19] rounded-[36px] border-[8px] bg-black overflow-hidden transition-all duration-500 origin-center translate-x-[55%] translate-y-[-4%] scale-[1] z-10"
                 style={{
+                  borderColor: bezel.body,
                   boxShadow: `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowColor(shadowStyle)}`,
                 }}
               >
@@ -507,6 +537,53 @@ export default function CanvasArea({
                   <img src={image} alt="Front iPhone screen" className="w-full h-full object-cover" />
                 )}
               </div>
+            </div>
+          ) : device ? (
+            <div
+              ref={containerRef}
+              data-testid="device-mockup"
+              className="relative"
+              style={{
+                aspectRatio: `${device.aspect}`,
+                width: `min(100cqw, 100cqh * ${device.aspect})`,
+                containerType: "inline-size",
+              }}
+            >
+              {[...device.parts, { ...device.screen, fill: "screen" as const }, ...device.over].map((part, index) => {
+                const unit = (value: number) => `calc(${value} * 100cqw)`;
+                const body = part.fill === "body";
+                return (
+                  <div
+                    key={index}
+                    className="absolute overflow-hidden"
+                    style={{
+                      left: unit(part.x),
+                      top: unit(part.y),
+                      width: unit(part.w),
+                      height: unit(part.h),
+                      borderRadius: unit(part.r),
+                      zIndex: part.fill === "screen" ? 1 : index < device.parts.length ? 0 : 2,
+                      background: part.fill === "screen" ? "#000" : bezel[part.fill],
+                      boxShadow: body ? `0px ${shadowStyle.offsetY}px ${shadow}px ${shadowColor(shadowStyle)}` : undefined,
+                    }}
+                  >
+                    {part.fill === "screen" &&
+                      (isVideo ? (
+                        <video
+                          ref={videoRef}
+                          src={image}
+                          muted={videoMuted}
+                          loop={videoLoop}
+                          playsInline
+                          className="block w-full h-full object-cover"
+                        />
+                      ) : (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img src={image} alt="Uploaded screenshot" className="block w-full h-full object-cover" />
+                      ))}
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <TiltShadow

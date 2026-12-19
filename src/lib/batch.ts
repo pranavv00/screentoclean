@@ -1,5 +1,5 @@
 import { compositionOptions } from "@/components/editor/Topbar";
-import { frameKind } from "@/lib/composition";
+import { canvasBoxStyle, frameKind, layoutHeadline } from "@/lib/composition";
 import { outputSize } from "@/lib/imageAdjustments";
 import { exportImage } from "@/lib/videoExport";
 import { zip, type ZipEntry } from "@/lib/zip";
@@ -30,35 +30,35 @@ function livePreview() {
 
 /**
  * Lays out a hidden copy of the live preview in the same CSS container, restyled for another ratio or source.
- * The editor never changes, and the measurements match what the live preview would show for that choice.
- * The size and padding formulas mirror CanvasArea's `pad` and `size`.
+ * The editor never changes, and the measurements match what the live preview would show for that choice:
+ * the box comes from the same `canvasBoxStyle` and headline wrap as CanvasArea.
  */
 function measureAs(ratio: AspectRatio, source: { width: number; height: number }) {
   const { preview } = livePreview();
-  const { padding, deviceMockup, browserFrame } = useEditorStore.getState();
+  const { padding, deviceMockup, browserFrame, headline } = useEditorStore.getState();
   const clone = preview.cloneNode(true) as HTMLElement;
   clone.removeAttribute("id");
   clone.setAttribute("aria-hidden", "true");
   clone.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
   Object.assign(clone.style, { position: "absolute", visibility: "hidden", pointerEvents: "none", left: "0", top: "0" });
-  const fixed = ratio === "auto" ? (deviceMockup === "none" ? null : "16/9") : ratio.replace("custom:", "");
   const kind = frameKind(browserFrame);
   const header = kind === "arc" ? 40 : kind === "none" ? 0 : 32;
-  const pad = fixed
-    ? `min(${padding}px, 0.18 * min(100cqw, 100cqh * (${fixed})), 0.18 * min(100cqw / (${fixed}), 100cqh))`
-    : `min(${padding}px, 18cqw, 18cqh)`;
-  const mediaRatio = source.width / source.height;
-  clone.style.padding = pad;
-  if (fixed) {
-    clone.style.aspectRatio = fixed;
-    clone.style.width = `min(100cqw, 100cqh * ${fixed})`;
-    clone.style.height = "";
-  } else {
-    clone.style.aspectRatio = "";
-    clone.style.width = `min(100cqw, ${source.width}px + 2 * ${pad}, (100cqh - 2 * ${pad} - ${header}px) * ${mediaRatio} + 2 * ${pad})`;
-    clone.style.height = `min(100cqh, ${source.height + header}px + 2 * ${pad}, (100cqw - 2 * ${pad}) / ${mediaRatio} + 2 * ${pad} + ${header}px)`;
-  }
+  const restyle = (band: number) =>
+    Object.assign(
+      clone.style,
+      { paddingTop: "", paddingBottom: "" },
+      canvasBoxStyle(ratio, deviceMockup, padding, header, source, headline && band ? { position: headline.position, band } : null),
+    );
+  restyle(0);
   preview.parentElement!.append(clone);
+  // The band depends on the wrap width, which depends on the box: lay out once without it, then with it.
+  const wrapped = () => layoutHeadline(headline, clone.offsetWidth, parseFloat(getComputedStyle(clone).paddingLeft));
+  const first = wrapped();
+  if (first) {
+    restyle(first.band);
+    const second = wrapped();
+    if (second && second.band !== first.band) restyle(second.band);
+  }
   const frame = clone.querySelector("img,video")?.parentElement;
   if (!frame) {
     clone.remove();

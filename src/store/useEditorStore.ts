@@ -7,7 +7,18 @@ export type BackgroundType = "solid" | "gradient" | "mesh" | "transparent" | "im
 export type BrowserFrame = "none" | "mac" | "mac-light" | "windows" | "windows-light" | "arc" | "minimal";
 export type AspectRatio = `custom:${number}/${number}` | "auto" | "1/1" | "16/9" | "4/3" | "9/16";
 export type ExportFormat = "png" | "jpeg" | "webp";
-export type DeviceMockup = "none" | "iphone" | "ipad" | "two-iphones";
+export type DeviceMockup = "none" | "iphone" | "ipad" | "two-iphones" | "macbook" | "android" | "monitor";
+export type DeviceBezel = "dark" | "light";
+/** Text drawn on the canvas above or below the card; `size` is the title size in preview px. */
+export type Headline = {
+  title: string;
+  subtitle: string;
+  position: "top" | "bottom";
+  align: "left" | "center";
+  color: string;
+  size: number;
+  weight: 600 | 800;
+};
 export type AnimationStyle = "none" | "float" | "slide-in" | "3d-tilt" | "rotate";
 export type WatermarkPosition = "tl" | "tr" | "bl" | "br" | "bc";
 export type Watermark = { text: string; position: WatermarkPosition; color: string; size: number };
@@ -58,6 +69,12 @@ interface EditorState {
 
   logo: Logo | null;
   setLogo: (logo: Logo | null) => void;
+
+  headline: Headline | null;
+  setHeadline: (headline: Headline | null) => void;
+
+  deviceBezel: DeviceBezel;
+  setDeviceBezel: (bezel: DeviceBezel) => void;
 
   backgroundType: BackgroundType;
   setBackgroundType: (type: BackgroundType) => void;
@@ -132,6 +149,8 @@ interface EditorState {
     browserFrame: BrowserFrame;
     aspectRatio: AspectRatio;
     deviceMockup?: DeviceMockup;
+    deviceBezel?: DeviceBezel;
+    headline?: Headline | null;
     activePresetId?: string;
     border?: Border;
     shadowStyle?: ShadowStyle;
@@ -194,6 +213,12 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   logo: null,
   setLogo: (logo) => set({ logo }),
+
+  headline: null,
+  setHeadline: (headline) => set({ headline, activePresetId: null }),
+
+  deviceBezel: "dark",
+  setDeviceBezel: (deviceBezel) => set({ deviceBezel, activePresetId: null }),
 
   backgroundType: "gradient",
   backgroundValue: defaultGradient,
@@ -265,6 +290,7 @@ export const useEditorStore = create<EditorState>((set) => ({
     set({
       ...settings,
       deviceMockup: settings.deviceMockup || "none",
+      deviceBezel: settings.deviceBezel ?? "dark",
       animationStyle: settings.animationStyle || "none",
       border: settings.border ?? { width: 0, color: "#ffffff" },
       shadowStyle: settings.shadowStyle ?? { color: "#000000", offsetY: 20 },
