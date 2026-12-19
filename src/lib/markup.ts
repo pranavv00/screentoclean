@@ -138,8 +138,26 @@ function contrast(color: string) {
   return luma > 150 ? "#111" : "#fff";
 }
 
+/** A translucent layer is painted opaque to its own pass, then composited once, so its overlapping strokes never darken. */
 export function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, scene: Scene) {
   if (layer.hidden) return;
+  const alpha = upright(layer.kind) ? 1 : (layer.opacity ?? 1);
+  if (alpha >= 1) return paint(ctx, layer, scene);
+  const pass = document.createElement("canvas");
+  pass.width = ctx.canvas.width;
+  pass.height = ctx.canvas.height;
+  const off = pass.getContext("2d");
+  if (!off) throw new Error("Canvas unavailable");
+  off.setTransform(ctx.getTransform());
+  paint(off, layer, scene);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(pass, 0, 0);
+  ctx.restore();
+}
+
+function paint(ctx: CanvasRenderingContext2D, layer: Layer, scene: Scene) {
   const { x, y, w, h, stroke, kind, color, text } = layer;
   const { source } = scene;
   ctx.save();
@@ -152,7 +170,6 @@ export function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, scene: Sc
   ctx.lineJoin = "round";
   ctx.fillStyle = ctx.strokeStyle = color;
   ctx.lineWidth = stroke;
-  if (!upright(kind)) ctx.globalAlpha = layer.opacity ?? 1;
   if (layer.dashed && (kind === "Line" || kind === "Arrow" || kind === "Box" || kind === "Ellipse"))
     ctx.setLineDash([stroke * 2, stroke * 2.5]);
   ctx.beginPath();
@@ -281,6 +298,26 @@ export function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, scene: Sc
     case "Arrow": {
       const points = path(layer);
       const size = Math.min(stroke * 4, Math.hypot(w, h) / 2);
+      if (!layer.bend && !layer.dashed) {
+        // Body and heads as one path in the tip's frame, stroked once: the same pixels straight arrows always had.
+        const length = Math.hypot(w, h);
+        ctx.translate(x + w, y + h);
+        ctx.rotate(Math.atan2(h, w));
+        const wings = (tip: number, back: number) => {
+          ctx.lineTo(back, -size * 0.6);
+          ctx.moveTo(tip, 0);
+          ctx.lineTo(back, size * 0.6);
+        };
+        ctx.moveTo(-length, 0);
+        ctx.lineTo(0, 0);
+        wings(0, -size);
+        if (layer.heads === "both") {
+          ctx.moveTo(-length, 0);
+          wings(-length, size - length);
+        }
+        ctx.stroke();
+        break;
+      }
       stroked(ctx, layer);
       ctx.setLineDash([]);
       ctx.beginPath();
