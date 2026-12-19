@@ -1,5 +1,6 @@
 import { outputSize } from "./imageAdjustments";
-import { speedOf, zoomAt, type Clip } from "./clip";
+import { captionsOf, keptSegments, nextPlayable, outputDuration, speedOf, toOutput, toSource, zoomAt, type Clip } from "./clip";
+import { drawCaptions } from "./captions";
 import { buildPalette, frameDelay, gifFrame, gifHeader, GIF_TRAILER, indexPixels } from "./gif";
 import type { ZoomKeyframe } from "./autoZoom";
 
@@ -952,20 +953,50 @@ export async function exportVideo(
     return await new Promise<Blob>((resolve, reject) => {
       const chunks: Blob[] = [];
       let complete = false;
+      let kept = keptSegments(opts.clip, Infinity);
+      let jumping = false;
       function finish() {
         complete = true;
         videoElement.pause();
         if (recorder.state === "recording") recorder.stop();
       }
+      // Skip a cut with the recorder paused, so the seek adds no time and the audio skips with the picture.
+      function jump(to: number) {
+        jumping = true;
+        recorder.pause();
+        videoElement.pause();
+        videoElement.addEventListener(
+          "seeked",
+          () => {
+            drawFrame(ctx, offCanvas, videoElement, opts, scale, to);
+            drawCaptions(ctx, captionsOf(opts.clip), to);
+            videoElement
+              .play()
+              .then(() => {
+                if (events.signal.aborted) return;
+                jumping = false;
+                recorder.resume();
+                animationId = requestAnimationFrame(renderLoop);
+              })
+              .catch(reject);
+          },
+          { once: true, signal: events.signal },
+        );
+        videoElement.currentTime = to;
+      }
       const renderLoop = () => {
+        if (jumping) return;
         const currentTime = videoElement.currentTime;
-        const end = opts.clip.end ?? videoElement.duration;
-        if (videoElement.ended || currentTime >= end) return finish();
+        const next = videoElement.ended ? null : nextPlayable(kept, currentTime);
+        if (next === null) return finish();
+        if (next > currentTime) return jump(next);
         try {
           drawFrame(ctx, offCanvas, videoElement, opts, scale, currentTime);
-          if (Number.isFinite(end) && end > opts.clip.start) {
+          drawCaptions(ctx, captionsOf(opts.clip), currentTime);
+          const total = outputDuration(opts.clip, videoElement.duration);
+          if (Number.isFinite(total) && total > 0) {
             onProgress(
-              Math.min(99, Math.floor((100 * (currentTime - opts.clip.start)) / (end - opts.clip.start))),
+              Math.min(99, Math.floor((100 * toOutput(opts.clip, videoElement.duration, currentTime)) / total)),
             );
           }
           animationId = requestAnimationFrame(renderLoop);
@@ -1010,12 +1041,14 @@ export async function exportVideo(
       videoElement.addEventListener(
         "loadedmetadata",
         () => {
-          if (!opts.clip.start) return void play();
+          kept = keptSegments(opts.clip, Number.isFinite(videoElement.duration) ? videoElement.duration : Infinity);
+          const first = kept[0]?.from ?? opts.clip.start;
+          if (!first) return void play();
           videoElement.addEventListener("seeked", play, {
             once: true,
             signal: events.signal,
           });
-          videoElement.currentTime = opts.clip.start;
+          videoElement.currentTime = first;
         },
         { once: true, signal: events.signal },
       );
@@ -1087,9 +1120,8 @@ export async function exportGif(
     video.load();
     await loaded;
     if (!Number.isFinite(video.duration)) await seek(video, 1e9, signal);
-    const end = Math.min(opts.clip.end ?? video.duration, video.duration);
-    const speed = speedOf(opts.clip);
-    const count = Math.max(1, Math.ceil(((end - opts.clip.start) / speed) * fps - 1e-6));
+    const kept = keptSegments(opts.clip, video.duration);
+    const count = Math.max(1, Math.ceil(outputDuration(opts.clip, video.duration) * fps - 1e-6));
     const bytes = count * width * height * 4;
     if (bytes > GIF_MEMORY_CAP)
       throw new Error(
@@ -1097,9 +1129,12 @@ export async function exportGif(
       );
     const frames: Uint8ClampedArray[] = [];
     for (let i = 0; i < count; i++) {
-      const time = Math.min(opts.clip.start + (i / fps) * speed, end - 0.001);
+      const source = toSource(opts.clip, video.duration, i / fps);
+      const segment = kept.find(({ to }) => source < to) ?? kept[kept.length - 1];
+      const time = segment ? Math.min(source, segment.to - 0.001) : opts.clip.start;
       await seek(video, time, signal);
       drawFrame(stageCtx, stage, video, opts, stage.width / opts.width, time);
+      drawCaptions(stageCtx, captionsOf(opts.clip), time);
       outCtx.fillStyle = "#fff";
       outCtx.fillRect(0, 0, width, height);
       outCtx.drawImage(stage, 0, 0, width, height);

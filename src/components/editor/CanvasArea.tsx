@@ -4,6 +4,7 @@ import { useEditorStore } from "@/store/useEditorStore";
 import { useCallback, useRef, useEffect, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import Timeline from "./Timeline";
+import CaptionOverlay from "./CaptionOverlay";
 import { zoomAt } from "@/lib/clip";
 import Viewport from "./Viewport";
 import { UploadCloud, ZoomIn } from "lucide-react";
@@ -696,6 +697,7 @@ export default function CanvasArea({
             </div>
             </TiltShadow>
           )}
+          {isVideo && <CaptionOverlay media={videoRef} />}
         </div>
       </Viewport>
       {isVideo && <Timeline key={`timeline-${image}`} media={videoRef} hidden={preview} />}

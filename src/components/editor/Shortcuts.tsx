@@ -37,6 +37,17 @@ const groups: { name: string; keys: [string, string][] }[] = [
     ],
   },
   {
+    name: "Video",
+    keys: [
+      ["Space", "Play or pause"],
+      ["← / →", "Step one frame (1/30 s)"],
+      ["⇧ ← / →", "Step one second"],
+      ["I / O", "Set in / out at the playhead"],
+      ["S", "Split at the playhead"],
+      ["Delete / Backspace", "Delete the selected segment"],
+    ],
+  },
+  {
     name: "Layers",
     keys: [["⇧ Click layer", "Add to or remove from the selection"]],
   },
