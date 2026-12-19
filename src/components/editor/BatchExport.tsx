@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { socialSizes } from "@/data/sizes";
+import { allSizes, sizeGroups } from "@/data/sizes";
 import { exportBatch, exportSizes, MAX_FILES, type ExportSettings, type Failure } from "@/lib/batch";
 import { outputSize } from "@/lib/imageAdjustments";
 
@@ -25,7 +25,7 @@ export default function BatchExport({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const active = useRef<AbortController | null>(null);
-  const [chosen, setChosen] = useState(() => socialSizes.map(() => true));
+  const [chosen, setChosen] = useState(() => allSizes.map((size) => sizeGroups[0].sizes.includes(size)));
   const [files, setFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failures, setFailures] = useState<Failure[]>([]);
@@ -60,7 +60,7 @@ export default function BatchExport({
     const report = (done: number, total: number) => setProgress({ done, total });
     try {
       if (mode === "sizes") {
-        const sizes = socialSizes.filter((_, index) => chosen[index]);
+        const sizes = allSizes.filter((_, index) => chosen[index]);
         const result = await exportSizes(sizes, settings, controller.signal, report);
         if (controller.signal.aborted) return;
         save(result.blob, result.name);
@@ -88,7 +88,7 @@ export default function BatchExport({
 
   const running = !!progress;
   const ready = mode === "sizes" ? chosen.some(Boolean) : files.length > 0;
-  const title = mode === "sizes" ? "Export all social sizes" : "Batch export screenshots";
+  const title = mode === "sizes" ? "Export all sizes" : "Batch export screenshots";
   return (
     <dialog
       className="studio-commands library"
@@ -116,23 +116,42 @@ export default function BatchExport({
         {mode === "sizes" ? (
           <fieldset disabled={running} className="space-y-1">
             <legend className="sr-only">Sizes</legend>
-            {socialSizes.map((size, index) => {
-              const { width, height } = outputSize(size.ratio)!;
+            {sizeGroups.map(({ group, sizes }) => {
+              const indexes = sizes.map((size) => allSizes.indexOf(size));
+              const all = indexes.every((index) => chosen[index]);
               return (
-                <label key={size.ratio} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="accent-accent"
-                    checked={chosen[index]}
-                    onChange={(event) =>
-                      setChosen((list) => list.map((value, i) => (i === index ? event.target.checked : value)))
-                    }
-                  />
-                  {size.name}
-                  <span className="text-muted ml-auto">
-                    {width}×{height}
-                  </span>
-                </label>
+                <div key={group} className="space-y-1">
+                  <label className="flex items-center gap-2 font-semibold pt-1">
+                    <input
+                      type="checkbox"
+                      className="accent-accent"
+                      aria-label={`Select all ${group}`}
+                      checked={all}
+                      onChange={() => setChosen((list) => list.map((value, i) => (indexes.includes(i) ? !all : value)))}
+                    />
+                    {group}
+                  </label>
+                  {sizes.map((size, n) => {
+                    const index = indexes[n];
+                    const { width, height } = outputSize(size.ratio)!;
+                    return (
+                      <label key={size.name} className="flex items-center gap-2 pl-5">
+                        <input
+                          type="checkbox"
+                          className="accent-accent"
+                          checked={chosen[index]}
+                          onChange={(event) =>
+                            setChosen((list) => list.map((value, i) => (i === index ? event.target.checked : value)))
+                          }
+                        />
+                        {size.name}
+                        <span className="text-muted ml-auto">
+                          {width}×{height}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
               );
             })}
           </fieldset>

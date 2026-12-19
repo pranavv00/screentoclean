@@ -5,6 +5,7 @@ import {
   AppWindow,
   ChevronDown,
   Columns2,
+  Laptop,
   Layers,
   Monitor,
   Pause,
@@ -23,6 +24,7 @@ import {
   FLAT_TILT,
   IDENTITY_TRANSFORM,
   useEditorStore,
+  type Headline,
   type LogoPosition,
   type Tilt,
   type WatermarkPosition,
@@ -33,7 +35,7 @@ import { type AudioSource, startScreenRecording, stopScreenRecording } from "@/l
 import { generateCursorZoomKeyframes } from "@/lib/autoZoom";
 import { CanvasSize, ImageAdjustments } from "./ImageAdjustments";
 import styles from "./Inspector.module.css";
-import { socialSizes } from "@/data/sizes";
+import { allSizes, sizeGroups } from "@/data/sizes";
 
 const ratios = ["auto", "16/9", "1/1", "4/3", "9/16"] as const;
 const frames = [
@@ -49,6 +51,9 @@ const devices = [
   ["iphone", "iPhone", Smartphone],
   ["ipad", "iPad", Tablet],
   ["two-iphones", "2 iPhones", Layers],
+  ["android", "Android", Smartphone],
+  ["macbook", "Laptop", Laptop],
+  ["monitor", "Monitor", Monitor],
 ] as const;
 
 type AdjustmentProps = {
@@ -379,6 +384,7 @@ function StyleDetails() {
           </label>
         </Disclosure>
       )}
+      <HeadlineControls />
       <Disclosure title="Watermark">
         <input
           type="text"
@@ -428,6 +434,98 @@ function StyleDetails() {
       </Disclosure>
       <BrandKit />
     </>
+  );
+}
+
+const defaultHeadline: Headline = {
+  title: "",
+  subtitle: "",
+  position: "top",
+  align: "center",
+  color: "#ffffff",
+  size: 40,
+  weight: 800,
+};
+
+function HeadlineControls() {
+  const headline = useEditorStore((state) => state.headline);
+  const current = headline ?? defaultHeadline;
+  const update = (next: Partial<Headline>) => useEditorStore.getState().setHeadline({ ...current, ...next });
+  return (
+    <Disclosure title="Headline">
+      <textarea
+        aria-label="Headline title"
+        placeholder="Title"
+        className="w-full"
+        rows={2}
+        maxLength={160}
+        value={current.title}
+        onChange={(event) => update({ title: event.target.value })}
+      />
+      <input
+        type="text"
+        aria-label="Headline subtitle"
+        placeholder="Sub-headline (optional)"
+        className="w-full"
+        maxLength={200}
+        value={current.subtitle}
+        onChange={(event) => update({ subtitle: event.target.value })}
+      />
+      <label className={styles.row}>
+        Position
+        <select
+          aria-label="Headline position"
+          value={current.position}
+          onChange={(event) => update({ position: event.target.value as Headline["position"] })}
+        >
+          <option value="top">Above</option>
+          <option value="bottom">Below</option>
+        </select>
+      </label>
+      <label className={styles.row}>
+        Align
+        <select
+          aria-label="Headline alignment"
+          value={current.align}
+          onChange={(event) => update({ align: event.target.value as Headline["align"] })}
+        >
+          <option value="center">Center</option>
+          <option value="left">Left</option>
+        </select>
+      </label>
+      <label className={styles.row}>
+        Weight
+        <select
+          aria-label="Headline weight"
+          value={current.weight}
+          onChange={(event) => update({ weight: Number(event.target.value) as Headline["weight"] })}
+        >
+          <option value={800}>Heavy</option>
+          <option value={600}>Semibold</option>
+        </select>
+      </label>
+      <label className={styles.row}>
+        Color
+        <input
+          type="color"
+          aria-label="Headline color"
+          value={current.color}
+          onChange={(event) => update({ color: event.target.value })}
+        />
+      </label>
+      <label className="block">
+        Size · {current.size}px
+        <input
+          type="range"
+          aria-label="Headline size"
+          min={16}
+          max={96}
+          className="block w-full"
+          value={current.size}
+          onChange={(event) => update({ size: event.currentTarget.valueAsNumber })}
+        />
+      </label>
+    </Disclosure>
   );
 }
 
@@ -611,6 +709,7 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
   const aspectRatio = useEditorStore((state) => state.aspectRatio);
   const deviceMockup = useEditorStore((state) => state.deviceMockup);
   const frameTitle = useEditorStore((state) => state.frameTitle);
+  const deviceBezel = useEditorStore((state) => state.deviceBezel);
   const isVideo = useEditorStore((state) => state.isVideo);
   const { setPadding, setShadow, setRounded, setBrowserFrame, setAspectRatio, setDeviceMockup } =
     useEditorStore.getState();
@@ -645,16 +744,20 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
             Sizes
             <select
               aria-label="Social size"
-              value={socialSizes.some((size) => size.ratio === aspectRatio) ? aspectRatio : ""}
+              value={allSizes.some((size) => size.ratio === aspectRatio) ? aspectRatio : ""}
               onChange={(event) => {
                 if (event.target.value) setAspectRatio(event.target.value as typeof aspectRatio);
               }}
             >
               <option value="">Choose a size…</option>
-              {socialSizes.map(({ name, ratio }) => (
-                <option key={ratio} value={ratio}>
-                  {name} · {ratio.slice(7).replace("/", "×")}
-                </option>
+              {sizeGroups.map(({ group, sizes }) => (
+                <optgroup key={group} label={group}>
+                  {sizes.map(({ name, ratio }) => (
+                    <option key={name} value={ratio}>
+                      {name} · {ratio.slice(7).replace("/", "×")}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>
@@ -714,6 +817,19 @@ export default function LeftSidebar({ edit }: { edit: () => void }) {
             </button>
           ))}
         </div>
+        {deviceMockup !== "none" && (
+          <div className={`${styles.pairs} mt-2`} role="group" aria-label="Bezel colour">
+            {(["dark", "light"] as const).map((bezel) => (
+              <button
+                key={bezel}
+                aria-pressed={deviceBezel === bezel}
+                onClick={() => useEditorStore.getState().setDeviceBezel(bezel)}
+              >
+                {bezel === "dark" ? "Dark bezel" : "Light bezel"}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
     </aside>
   );
