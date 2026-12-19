@@ -73,7 +73,8 @@ export function enclosing(items: Layer[]): Box {
 }
 export function inside(layer: Layer, point: Point, tolerance: number) {
   const p = rotate(point, center(layer), -(layer.angle ?? 0));
-  if (linear(layer)) {
+  // An area measurement paints its box, not the diagonal it was dragged along.
+  if (linear(layer) && !(layer.kind === "Measure" && layer.area)) {
     const points = path(layer);
     return points.slice(1).some((b, i) => {
       const a = points[i],

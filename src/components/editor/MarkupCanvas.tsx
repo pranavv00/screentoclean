@@ -284,7 +284,8 @@ export default function MarkupCanvas({
       gesture.current = { ...base, mode: "resize", index: selected[0], grip };
       return;
     }
-    if (tool === "Select" || e.shiftKey) {
+    // Shift adds to the selection, except with Measure, where holding it draws a width × height measurement.
+    if (tool === "Select" || (e.shiftKey && tool !== "Measure")) {
       const index = hit(start);
       const indices =
         selected.includes(index) && !e.shiftKey
