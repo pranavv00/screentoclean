@@ -192,15 +192,16 @@
 }
 .empty-thumb {
   display: grid;
-  place-items: center;
-  max-height: 64px;
-  width: 100%;
+  height: 54px;
+  max-width: 100%;
+  justify-self: center;
   border-radius: 4px;
   overflow: hidden;
 }
 .empty-thumb > span {
-  display: grid;
-  width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   overflow: hidden;
   background: #fff;
 }
@@ -214,7 +215,7 @@
   background: #2a2a31;
 }
 .empty-thumb b {
-  aspect-ratio: 16 / 10;
+  flex: 1;
   background: url("/sample.svg") top left / cover;
 }
 .empty-status {

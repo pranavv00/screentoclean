@@ -72,7 +72,7 @@ export default function EmptyState({
                 style={{
                   aspectRatio: `${w} / ${h}`,
                   background: settings.backgroundValue,
-                  padding: `${Math.max(3, settings.padding / 8)}px`,
+                  padding: `${Math.max(4, settings.padding / 7)}px`,
                 }}
               >
                 <span
