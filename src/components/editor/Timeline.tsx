@@ -376,7 +376,7 @@ export default function Timeline({
                 setTimeout(() => URL.revokeObjectURL(link.href), 1000);
               }}
             >
-              Export SRT
+              Download SRT
             </button>
             {srtError && <span role="alert">{srtError}</span>}
           </div>
