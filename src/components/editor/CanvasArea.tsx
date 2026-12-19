@@ -698,10 +698,11 @@ export default function CanvasArea({
 
 /**
  * While tilted, the shadow is cast by the projected card on the untransformed wrapper, matching the export,
- * which blurs the warped silhouette. `filter` undefined means no tilt: render the card alone.
+ * which blurs the warped silhouette. `filter` undefined means no tilt: the wrapper takes no part in layout.
  */
 function TiltShadow({ filter, children }: { filter: string | undefined; children: React.ReactNode }) {
-  if (filter === undefined) return children;
+  // Always the same element, so toggling tilt keeps the card (and its video's time and speed) mounted.
+  if (filter === undefined) return <div style={{ display: "contents" }}>{children}</div>;
   return (
     <div
       data-testid="tilt-shadow"
