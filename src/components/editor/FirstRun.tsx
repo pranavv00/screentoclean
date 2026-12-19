@@ -91,7 +91,10 @@ export default function FirstRun({ close }: { close: () => void }) {
     };
   }, [step]);
 
-  useEffect(() => next.current?.focus(), [step]);
+  const placed = position !== null;
+  useEffect(() => {
+    if (placed) next.current?.focus();
+  }, [step, placed]);
   const escape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
     event.stopImmediatePropagation();
