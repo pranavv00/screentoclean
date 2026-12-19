@@ -47,12 +47,14 @@ export default function Combine({ close }: { close: () => void }) {
   const trigger = useRef<Element | null>(null);
   const [settings, setSettings] = useState(last);
   const [images, setImages] = useState<CombineImage[]>([]);
-  const [overlaps, setOverlaps] = useState<number[]>([]);
+  const [detected, setDetected] = useState<{ images: CombineImage[]; overlaps: number[] }>();
   const [preview, setPreview] = useState<{ url: string; width: number; height: number; notice: string }>();
   const [message, setMessage] = useState("");
   const [dragging, setDragging] = useState<number | null>(null);
   const set = (patch: Partial<typeof settings>) => setSettings((value) => (last = { ...value, ...patch }));
   const stitch = settings.layout === "stitch";
+  // Overlaps found for an earlier list must not trim a reordered one.
+  const overlaps = detected?.images === images ? detected.overlaps : [];
   const options: CombineOptions = { ...settings, images, overlaps: stitch && settings.trim ? overlaps : [] };
 
   useEffect(() => {
@@ -68,7 +70,10 @@ export default function Combine({ close }: { close: () => void }) {
   useEffect(() => {
     if (!stitch || images.length < 2) return;
     let cancelled = false;
-    detectOverlaps(images).then((found) => !cancelled && setOverlaps(found), () => !cancelled && setOverlaps([]));
+    detectOverlaps(images).then(
+      (found) => !cancelled && setDetected({ images, overlaps: found }),
+      () => !cancelled && setDetected({ images, overlaps: [] }),
+    );
     return () => {
       cancelled = true;
     };
@@ -168,8 +173,8 @@ export default function Combine({ close }: { close: () => void }) {
           <X size={16} />
         </button>
       </div>
-      <div className="overflow-auto p-4 grid gap-3 md:grid-cols-2">
-        <div className="grid gap-3 content-start">
+      <div className="overflow-auto p-4 grid gap-3 grid-cols-1 md:grid-cols-2">
+        <div className="grid gap-3 content-start grid-cols-1 min-w-0">
           <label
             className="grid gap-1 rounded-md border border-dashed border-panel-border p-3"
             onDragOver={(event) => event.preventDefault()}
@@ -193,7 +198,7 @@ export default function Combine({ close }: { close: () => void }) {
             />
           </label>
           {images.length > 0 && (
-            <ol aria-label="Screenshots in order" className="grid gap-1">
+            <ol aria-label="Screenshots in order" className="grid gap-1 grid-cols-1 min-w-0">
               {images.map((image, i) => (
                 <li
                   key={image.src}
