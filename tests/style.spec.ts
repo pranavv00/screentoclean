@@ -490,3 +490,191 @@ test("saved brand colours are offered as swatches for the background", async ({ 
   await page.getByRole("button", { name: "Background brand color #12ab34" }).click();
   await expect(page.locator("#screenshot-preview")).toHaveCSS("background-color", "rgb(18, 171, 52)");
 });
+
+/** Rows of a PNG that hold at least `min` pixels within 60 of `color`, grouped into runs: the ink bands. */
+function inkBands(page: Page, png: Buffer, color: [number, number, number], min = 3) {
+  return page.evaluate(
+    async ({ data, color, min }) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + data;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+      const bands: [number, number][] = [];
+      for (let y = 0; y < image.height; y++) {
+        let count = 0;
+        for (let x = 0; x < image.width; x++) {
+          const i = (y * image.width + x) * 4;
+          if (color.every((value, c) => Math.abs(pixels[i + c] - value) < 60)) count++;
+        }
+        if (count < min) continue;
+        const last = bands.at(-1);
+        if (last && last[1] >= y - 1) last[1] = y;
+        else bands.push([y, y]);
+      }
+      return { bands, height: image.height };
+    },
+    { data: png.toString("base64"), color, min },
+  );
+}
+
+const GREEN: [number, number, number] = [0, 255, 0];
+
+async function headline(page: Page, title: string, position: "top" | "bottom") {
+  await page.getByRole("button", { name: "Headline" }).click();
+  await page.getByLabel("Headline title").fill(title);
+  await page.getByLabel("Headline position").selectOption(position);
+  await page.getByLabel("Headline color").fill("#00ff00");
+  await page.getByLabel("Headline size").fill("40");
+  await expect(page.getByTestId("headline")).toBeVisible();
+}
+
+/** The card's box in the preview as fractions of the canvas, so they apply to any export scale. */
+const cardBox = (page: Page) =>
+  page.evaluate(() => {
+    const preview = document.getElementById("screenshot-preview")!.getBoundingClientRect();
+    const card = document.querySelector("#screenshot-preview img")!.parentElement!.getBoundingClientRect();
+    return { top: (card.top - preview.top) / preview.height, bottom: (card.bottom - preview.top) / preview.height };
+  });
+
+for (const position of ["top", "bottom"] as const) {
+  test(`headline ${position} is drawn in its band and the card stays clear of it`, async ({ page }) => {
+    await solid(page, "#000000");
+    // Top runs on a fixed store size, bottom on the auto ratio with the default browser frame.
+    if (position === "top") await page.getByLabel("Social size").selectOption("custom:1290/2796");
+    await headline(page, "HELLO", position);
+    const card = await cardBox(page);
+    const bytes = await exportBytes(page);
+    const { bands, height } = await inkBands(page, bytes, GREEN);
+    expect(bands.length).toBeGreaterThan(0);
+    for (const [from, to] of bands) {
+      if (position === "top") expect(to).toBeLessThan(card.top * height);
+      else expect(from).toBeGreaterThan(card.bottom * height);
+    }
+  });
+}
+
+test("a long headline wraps to the same lines in preview and export", async ({ page }) => {
+  await solid(page, "#000000");
+  await page.getByLabel("Social size").selectOption("custom:1080/1920");
+  await headline(page, "WRAP THIS VERY LONG HEADLINE ONTO SEVERAL LINES OF TEXT NOW", "top");
+  const lines = await page.getByTestId("headline").locator("div").count();
+  expect(lines).toBeGreaterThan(1);
+  const card = await cardBox(page);
+  const preview = await inkBands(page, await page.locator("#screenshot-preview").screenshot(), GREEN);
+  const exported = await inkBands(page, await exportBytes(page), GREEN);
+  const above = (result: typeof preview) => result.bands.filter(([, to]) => to < card.top * result.height);
+  expect(above(preview).length).toBe(lines);
+  expect(above(exported).length).toBe(lines);
+  // Each line sits at the same height, as a fraction of the canvas.
+  for (const [index, [from]] of above(exported).entries())
+    expect(Math.abs(from / exported.height - above(preview)[index][0] / preview.height)).toBeLessThan(0.01);
+});
+
+const LIGHT_BODY = [0xd9, 0xda, 0xdf];
+const LIGHT_BASE = [0xc4, 0xc6, 0xcc];
+/** Points on each device's bezel and stand with their light colours, and the screen centre, in device widths. */
+const deviceProbes = {
+  Android: { bezel: [[0.015, 1.05, LIGHT_BODY]], screen: [0.5, 1.05] },
+  Laptop: { bezel: [[0.5, 0.006, LIGHT_BODY], [0.2, 0.58, LIGHT_BASE]], screen: [0.5, 0.28] },
+  Monitor: { bezel: [[0.2, 0.58, LIGHT_BODY], [0.5, 0.73, LIGHT_BASE]], screen: [0.5, 0.28] },
+} as const;
+
+for (const [name, probe] of Object.entries(deviceProbes)) {
+  test(`${name} device draws its light bezel and the screenshot inside its screen`, async ({ page }) => {
+    await solid(page, "#ff00ff");
+    await page.getByLabel("Shadow Blur in pixels").fill("0");
+    await page.getByRole("group", { name: "Device mockup" }).getByRole("button", { name, exact: true }).click();
+    await page.getByRole("button", { name: "Light bezel" }).click();
+    const box = await page.getByTestId("device-mockup").evaluate((el) => {
+      const preview = document.getElementById("screenshot-preview")!;
+      const p = preview.getBoundingClientRect();
+      const d = el.getBoundingClientRect();
+      return { x: d.left - p.left, y: d.top - p.top, width: d.width, preview: p.width };
+    });
+    const out = await exportPng(page);
+    const k = out.width / box.preview;
+    const at = ([x, y]: readonly [number, number, ...unknown[]]) =>
+      [(box.x + x * box.width) * k, (box.y + y * box.width) * k] as [number, number];
+    const found = await out.pixels([...probe.bezel.map(at), at(probe.screen)]);
+    const screen = found.pop()!;
+    for (const [index, pixel] of found.entries())
+      expect(near(pixel, [...probe.bezel[index][2]], 12), `${name} probe ${index}: ${pixel}`).toBe(true);
+    expect(near(screen, [255, 0, 255], 40)).toBe(false);
+    expect(near(screen, [0xd9, 0xda, 0xdf], 8)).toBe(false);
+  });
+}
+
+test("store and web sizes export at their exact dimensions", async ({ page }) => {
+  test.setTimeout(120_000);
+  const sizes = [
+    [1290, 2796], [1242, 2688], [2064, 2752], [2880, 1800], [1080, 1920],
+    [1024, 500], [1280, 800], [1280, 640], [1584, 396], [2560, 1440],
+  ];
+  for (const [width, height] of sizes) {
+    await page.getByLabel("Social size").selectOption(`custom:${width}/${height}`);
+    const out = await exportPng(page);
+    expect([out.width, out.height]).toEqual([width, height]);
+  }
+});
+
+/** The stored entries of a ZIP, by local header. */
+function zipEntries(bytes: Buffer) {
+  const entries: { name: string; data: Buffer }[] = [];
+  for (let at = 0; bytes.readUInt32LE(at) === 0x04034b50; ) {
+    const size = bytes.readUInt32LE(at + 18);
+    const nameLength = bytes.readUInt16LE(at + 26);
+    const start = at + 30 + nameLength + bytes.readUInt16LE(at + 28);
+    entries.push({ name: bytes.toString("utf8", at + 30, at + 30 + nameLength), data: bytes.subarray(start, start + size) });
+    at = start + size;
+  }
+  return entries;
+}
+
+test("batch store sizes with a headline and device equal single exports", async ({ page }) => {
+  test.setTimeout(120_000);
+  await solid(page, "#000000");
+  await page.getByRole("group", { name: "Device mockup" }).getByRole("button", { name: "Android", exact: true }).click();
+  await headline(page, "A HEADLINE LONG ENOUGH TO WRAP ON A PHONE", "top");
+  await page.getByRole("button", { name: "Image settings" }).click();
+  await page.getByRole("button", { name: "Export all sizes…" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Select all Social").click();
+  await dialog.getByLabel("Select all Google Play").click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download ZIP" }).click();
+  const entries = zipEntries(await readFile(await (await download).path()));
+  expect(entries.map((entry) => entry.name.replace(/^.*-(\d+x\d+)\.png$/, "$1"))).toEqual(["1080x1920", "1024x500"]);
+  await dialog.getByRole("button", { name: "Close batch export" }).click();
+  for (const [index, ratio] of ["custom:1080/1920", "custom:1024/500"].entries()) {
+    await page.getByLabel("Social size").selectOption(ratio);
+    await page.waitForTimeout(300);
+    const single = await exportBytes(page);
+    const diff = await page.evaluate(
+      async (sources) => {
+        const read = async (data: string) => {
+          const image = new Image();
+          image.src = "data:image/png;base64," + data;
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const ctx = canvas.getContext("2d")!;
+          ctx.drawImage(image, 0, 0);
+          return ctx.getImageData(0, 0, image.width, image.height).data;
+        };
+        const [x, y] = await Promise.all(sources.map(read));
+        if (x.length !== y.length) return 255;
+        let max = 0;
+        for (let i = 0; i < x.length; i++) max = Math.max(max, Math.abs(x[i] - y[i]));
+        return max;
+      },
+      [single.toString("base64"), entries[index].data.toString("base64")],
+    );
+    expect(diff, ratio).toBeLessThanOrEqual(1);
+  }
+});

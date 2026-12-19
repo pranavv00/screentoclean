@@ -27,7 +27,7 @@ export interface MasterPreset {
 
 const storeHeadline = (title: string, color = '#ffffff'): Headline => ({
   title,
-  subtitle: 'Edit this text in Style › Headline',
+  subtitle: 'Edit this text in the Headline section',
   position: 'top',
   align: 'center',
   color,
