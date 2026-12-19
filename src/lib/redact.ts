@@ -217,7 +217,18 @@ export function findSensitive(
   height: number,
 ): Finding[] {
   const results: Finding[] = [];
-  for (const line of lines)
+  // A private key spans lines: everything from its BEGIN line to its END line is the secret, not only the header.
+  let insideKey = false;
+  for (const line of lines) {
+    const begins = /-{3,}\s*BEGIN [A-Z ]*PRIVATE KEY/i.test(line.text);
+    if (insideKey && !begins)
+      results.push({
+        ...padded([line.bbox], width, height),
+        detector: "private-key",
+        checked: true,
+      });
+    if (/-{3,}\s*END [A-Z ]*PRIVATE KEY/i.test(line.text)) insideKey = false;
+    else if (begins) insideKey = true;
     for (const detector of detectors) {
       const { id, test } = detector;
       if (!test(line.text)) continue;
@@ -233,6 +244,7 @@ export function findSensitive(
           checked: true,
         });
     }
+  }
   return results;
 }
 
