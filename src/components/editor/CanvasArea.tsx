@@ -220,7 +220,9 @@ export default function CanvasArea({
     const draw = () => {
       const zoom = zoomAt(clip, autoZoomEnabled ? autoZoomKeyframes : undefined, video.currentTime);
       // The zoom applies inside the card's plane, before the tilt, as in the export.
-      container.style.transform = [tiltTransform, zoom && zoomToTransform(zoom)].filter(Boolean).join(" ") || "none";
+      // zoomToTransform returns "none" below 1.01x, which is invalid after the tilt functions, so drop it.
+      const parts = [tiltTransform, zoom ? zoomToTransform(zoom) : ""].filter((part) => part && part !== "none");
+      container.style.transform = parts.join(" ") || "none";
       if (zoom && videoPlaying) frame = requestAnimationFrame(draw);
     };
     const seek = () => {
@@ -698,10 +700,11 @@ export default function CanvasArea({
 
 /**
  * While tilted, the shadow is cast by the projected card on the untransformed wrapper, matching the export,
- * which blurs the warped silhouette. `filter` undefined means no tilt: render the card alone.
+ * which blurs the warped silhouette. `filter` undefined means no tilt: the wrapper takes no part in layout.
  */
 function TiltShadow({ filter, children }: { filter: string | undefined; children: React.ReactNode }) {
-  if (filter === undefined) return children;
+  // Always the same element, so toggling tilt keeps the card (and its video's time and speed) mounted.
+  if (filter === undefined) return <div style={{ display: "contents" }}>{children}</div>;
   return (
     <div
       data-testid="tilt-shadow"

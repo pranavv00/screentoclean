@@ -19,6 +19,8 @@ export function presetStyle(state: EditorState) {
     border,
     shadowStyle,
     watermark,
+    tilt,
+    logo,
   } = state;
   return {
     backgroundType,
@@ -34,14 +36,17 @@ export function presetStyle(state: EditorState) {
     border,
     shadowStyle,
     watermark,
+    tilt,
+    logo,
   };
 }
 
-/** Presets saved before deviceMockup was stored have no mockup: frame and mockup are exclusive. */
+type Style = ReturnType<typeof presetStyle>;
+/** Older presets lack deviceMockup and tilt (applying one resets both) and logo (applying one keeps the current logo). */
 export type MyPreset = {
   id: string;
   name: string;
-  style: Omit<ReturnType<typeof presetStyle>, "deviceMockup"> & Partial<Pick<EditorState, "deviceMockup">>;
+  style: Omit<Style, "deviceMockup" | "tilt" | "logo"> & Partial<Pick<Style, "deviceMockup" | "tilt" | "logo">>;
 };
 
 export function readMyPresets(): MyPreset[] {

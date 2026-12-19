@@ -517,7 +517,7 @@ function drawScene(
   } else if (deviceMockup === "two-iphones") {
     const phoneHeight = contentH * 0.9;
     const phoneWidth = (phoneHeight * 9) / 19;
-    const drawSubPhone = (isFront: boolean) => {
+    const drawSubPhone = (g: CanvasRenderingContext2D, isFront: boolean) => {
       const factor = isFront ? 1 : 0.88;
       const w = phoneWidth * factor;
       const h = phoneHeight * factor;
@@ -527,21 +527,21 @@ function drawScene(
       const r = 36 * scale * factor;
 
       // Shadow
-      ctx.save();
+      g.save();
       if (hasShadow(shadow, shadowStyle)) {
-        ctx.shadowColor = shadowColor(shadowStyle);
-        ctx.shadowBlur = (isFront ? shadow : shadow / 2) * scale * factor;
-        ctx.shadowOffsetY = (isFront ? 1 : 0.5) * shadowStyle.offsetY * scale * factor;
+        g.shadowColor = shadowColor(shadowStyle);
+        g.shadowBlur = (isFront ? shadow : shadow / 2) * scale * factor;
+        g.shadowOffsetY = (isFront ? 1 : 0.5) * shadowStyle.offsetY * scale * factor;
       }
-      ctx.fillStyle = "#080808";
-      drawRoundedRect(ctx, x, y, w, h, r);
-      ctx.fill();
-      ctx.restore();
+      g.fillStyle = "#080808";
+      drawRoundedRect(g, x, y, w, h, r);
+      g.fill();
+      g.restore();
 
       // bezel
-      ctx.fillStyle = colors.body;
-      drawRoundedRect(ctx, x, y, w, h, r);
-      ctx.fill();
+      g.fillStyle = colors.body;
+      drawRoundedRect(g, x, y, w, h, r);
+      g.fill();
 
       // Screen
       const screenX = x + bezel;
@@ -550,39 +550,42 @@ function drawScene(
       const screenH = h - bezel * 2;
       const screenR = r - bezel;
 
-      ctx.save();
-      drawRoundedRect(ctx, screenX, screenY, screenW, screenH, screenR);
-      ctx.clip();
-      drawImageWithFit(ctx, mediaEl, "cover", screenX, screenY, screenW, screenH);
-      ctx.restore();
+      g.save();
+      drawRoundedRect(g, screenX, screenY, screenW, screenH, screenR);
+      g.clip();
+      drawImageWithFit(g, mediaEl, "cover", screenX, screenY, screenW, screenH);
+      g.restore();
 
       // Notch
-      ctx.fillStyle = "#000000";
+      g.fillStyle = "#000000";
       const islandW = screenW * 0.35;
       const islandH = 16 * scale * factor;
       const islandX = x + (w - islandW) / 2;
       const islandY = y + bezel;
-      drawRoundedRect(ctx, islandX, islandY, islandW, islandH, 4 * scale);
-      ctx.fill();
+      drawRoundedRect(g, islandX, islandY, islandW, islandH, 4 * scale);
+      g.fill();
 
       // Home indicator
-      ctx.fillStyle = "rgba(255,255,255,0.4)";
+      g.fillStyle = "rgba(255,255,255,0.4)";
       const indW = w * 0.35;
       const indH = 2 * scale;
       const indX = x + (w - indW) / 2;
       const indY = y + h - bezel - 5 * scale;
-      drawRoundedRect(ctx, indX, indY, indW, indH, 1 * scale);
-      ctx.fill();
+      drawRoundedRect(g, indX, indY, indW, indH, 1 * scale);
+      g.fill();
     };
 
-    // Draw back phone with lower opacity
+    // The preview fades the back phone as one group (CSS opacity), so flatten it before applying the alpha.
+    const back = surface(cw, ch);
+    back.ctx.setTransform(ctx.getTransform());
+    drawSubPhone(back.ctx, false);
     ctx.save();
+    ctx.resetTransform();
     ctx.globalAlpha = 0.8;
-    drawSubPhone(false);
+    ctx.drawImage(back.canvas, 0, 0);
     ctx.restore();
 
-    // Draw front phone
-    drawSubPhone(true);
+    drawSubPhone(ctx, true);
   } else {
     // Normal video rendering (browser frame none or mac/windows/arc)
     let frameHeaderHeight = 0;
@@ -776,10 +779,33 @@ function drawTiltedCard(
   card: { x: number; y: number; width: number; height: number },
 ) {
   const { width: cw, height: ch } = offCanvas;
-  const flat = surface(cw, ch);
+  // A zoomed card spills past the canvas before the tilt pulls it back in, so the flat layer must hold the whole
+  // zoomed card, not just the canvas: the same matrix drawScene applies, p -> c + s * (p - c + t).
+  const zoom = zoomAt(opts.clip, opts.autoZoomKeyframes, time);
+  const k = zoom && zoom.scale > 1.01 ? zoom.scale : 1;
+  const zoomed = (p: number, start: number, size: number, center: number) =>
+    start + size / 2 + k * (p - start - size / 2 - (center - 0.5) * (k - 1) * size);
+  const source =
+    k > 1 && zoom
+      ? {
+          x: zoomed(card.x, card.x, card.width, zoom.centerX),
+          y: zoomed(card.y, card.y, card.height, zoom.centerY),
+          width: card.width * k,
+          height: card.height * k,
+        }
+      : card;
+  const x0 = Math.floor(source.x) - 1;
+  const y0 = Math.floor(source.y) - 1;
+  const x1 = Math.ceil(source.x + source.width) + 1;
+  const y1 = Math.ceil(source.y + source.height) + 1;
+  // The flat layer spans the canvas and the zoomed card; (ox, oy) is where scene (0, 0) sits on it.
+  const ox = Math.max(0, -x0);
+  const oy = Math.max(0, -y0);
+  const flat = surface(Math.max(cw, x1) + ox, Math.max(ch, y1) + oy);
+  flat.ctx.translate(ox, oy);
   drawScene(
     flat.ctx,
-    flat.canvas,
+    offCanvas,
     mediaEl,
     {
       ...opts,
@@ -792,36 +818,35 @@ function drawTiltedCard(
     time,
     false,
   );
-  const zoom = zoomAt(opts.clip, opts.autoZoomKeyframes, time);
-  // A zoomed video card can spill past its box, so warp the whole layer then.
-  const source = zoom && zoom.scale > 1.01 ? { x: 0, y: 0, width: cw, height: ch } : card;
-  const x0 = Math.max(0, Math.floor(source.x) - 1);
-  const y0 = Math.max(0, Math.floor(source.y) - 1);
-  const x1 = Math.min(cw, Math.ceil(source.x + source.width) + 1);
-  const y1 = Math.min(ch, Math.ceil(source.y + source.height) + 1);
-  const n = Math.max(24, Math.ceil(Math.max(x1 - x0, y1 - y0) / 32));
+  const n = Math.min(64, Math.max(24, Math.ceil(Math.max(x1 - x0, y1 - y0) / 32)));
   const point = (i: number, j: number) => {
     const sx = x0 + ((x1 - x0) * i) / n;
     const sy = y0 + ((y1 - y0) * j) / n;
     return { s: [sx, sy], d: projectCardPoint(sx, sy, card, offCanvas, opts.transform, opts.tilt, scale) };
   };
   const grid = Array.from({ length: n + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => point(i, j)));
-  const warped = surface(cw, ch);
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      const [p00, p10, p01, p11] = [grid[j][i], grid[j][i + 1], grid[j + 1][i], grid[j + 1][i + 1]];
-      const sx = Math.max(0, Math.floor(p00.s[0]) - 2);
-      const sy = Math.max(0, Math.floor(p00.s[1]) - 2);
-      const sw = Math.min(cw, Math.ceil(p11.s[0]) + 2) - sx;
-      const sh = Math.min(ch, Math.ceil(p11.s[1]) + 2) - sy;
-      for (const triangle of [
-        [p00, p10, p11],
-        [p00, p11, p01],
-      ]) {
-        warpTriangle(warped.ctx, flat.canvas, triangle, [sx, sy, sw, sh]);
+  const warp = (layer: HTMLCanvasElement) => {
+    const warped = surface(cw, ch);
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const [p00, p10, p01, p11] = [grid[j][i], grid[j][i + 1], grid[j + 1][i], grid[j + 1][i + 1]];
+        const sx = Math.max(-ox, Math.floor(p00.s[0]) - 2);
+        const sy = Math.max(-oy, Math.floor(p00.s[1]) - 2);
+        const sw = Math.min(layer.width - ox, Math.ceil(p11.s[0]) + 2) - sx;
+        const sh = Math.min(layer.height - oy, Math.ceil(p11.s[1]) + 2) - sy;
+        for (const triangle of [
+          [p00, p10, p11],
+          [p00, p11, p01],
+        ]) {
+          warpTriangle(warped.ctx, layer, triangle, [sx, sy, sw, sh], ox, oy);
+        }
       }
     }
-  }
+    return warped;
+  };
+  // A video card is opaque, so the overlapping mesh triangles redraw identical pixels. An image may be translucent,
+  // where overlaps would blend twice and darken the seams: warp it as two opaque layers instead.
+  const warped = mediaEl instanceof HTMLImageElement ? warpTranslucent(flat.canvas, warp) : warp(flat.canvas);
   ctx.save();
   if (hasShadow(opts.shadow, opts.shadowStyle)) {
     ctx.shadowColor = shadowColor(opts.shadowStyle);
@@ -832,12 +857,52 @@ function drawTiltedCard(
   ctx.restore();
 }
 
+/**
+ * Warp a translucent layer without double-blending where mesh triangles overlap: warp its premultiplied colour over
+ * black and its alpha as grey, both opaque so an overlap only redraws the same pixel, then divide colour by alpha.
+ */
+function warpTranslucent(
+  layer: HTMLCanvasElement,
+  warp: (layer: HTMLCanvasElement) => { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D },
+) {
+  const opaque = (paint: (ctx: CanvasRenderingContext2D) => void) => {
+    const result = surface(layer.width, layer.height);
+    paint(result.ctx);
+    result.ctx.globalCompositeOperation = "destination-over";
+    result.ctx.fillStyle = "#000";
+    result.ctx.fillRect(0, 0, layer.width, layer.height);
+    return warp(result.canvas);
+  };
+  const color = opaque((ctx) => ctx.drawImage(layer, 0, 0));
+  const alpha = opaque((ctx) => {
+    ctx.drawImage(layer, 0, 0);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, layer.width, layer.height);
+  });
+  const { width, height } = color.canvas;
+  const image = color.ctx.getImageData(0, 0, width, height);
+  const coverage = alpha.ctx.getImageData(0, 0, width, height).data;
+  const px = image.data;
+  for (let i = 0; i < px.length; i += 4) {
+    // Both layers share the mesh's edge coverage in their own alpha channel; grey carries the card's alpha.
+    const a = coverage[i];
+    px[i + 3] = Math.round((a * px[i + 3]) / 255);
+    if (!a) continue;
+    for (let c = 0; c < 3; c++) px[i + c] = Math.min(255, Math.round((px[i + c] * 255) / a));
+  }
+  color.ctx.putImageData(image, 0, 0);
+  return color;
+}
+
 /** Affine-map one source triangle onto its projected triangle, clipped 0.5px wider to hide mesh seams. */
 function warpTriangle(
   ctx: CanvasRenderingContext2D,
   image: HTMLCanvasElement,
   triangle: { s: number[]; d: number[] }[],
   [sx, sy, sw, sh]: number[],
+  ox: number,
+  oy: number,
 ) {
   const [{ s: s0, d: d0 }, { s: s1, d: d1 }, { s: s2, d: d2 }] = triangle;
   const [u1x, u1y, u2x, u2y] = [s1[0] - s0[0], s1[1] - s0[1], s2[0] - s0[0], s2[1] - s0[1]];
@@ -861,7 +926,7 @@ function warpTriangle(
   ctx.closePath();
   ctx.clip();
   ctx.transform(a, b, c, d, e, f);
-  ctx.drawImage(image, sx, sy, sw, sh, sx, sy, sw, sh);
+  ctx.drawImage(image, sx + ox, sy + oy, sw, sh, sx, sy, sw, sh);
   ctx.restore();
 }
 
@@ -1029,17 +1094,27 @@ export async function exportVideo(
       };
       videoElement.onerror = () => reject(new Error("Cannot read this video. Check the file and its codec."));
       videoElement.onended = finish;
+      // A detached video can report data before drawImage sees its first frame, which recorded the empty card as
+      // the opening frames. Start recording only once a frame has been presented.
       const play = () =>
         videoElement
           .play()
           .then(() => {
-            if (events.signal.aborted) return;
-            recorder.start();
-            renderLoop();
+            let started = false;
+            const begin = () => {
+              if (started || events.signal.aborted) return;
+              started = true;
+              recorder.start();
+              renderLoop();
+            };
+            const presented = "requestVideoFrameCallback" in videoElement;
+            if (presented) videoElement.requestVideoFrameCallback(begin);
+            setTimeout(begin, presented ? 500 : 0);
           })
           .catch(reject);
+      // Wait for decoded frame data, not just metadata: drawing earlier records the empty card as frame zero.
       videoElement.addEventListener(
-        "loadedmetadata",
+        "loadeddata",
         () => {
           kept = keptSegments(opts.clip, Number.isFinite(videoElement.duration) ? videoElement.duration : Infinity);
           const first = kept[0]?.from ?? opts.clip.start;

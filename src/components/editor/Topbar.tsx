@@ -266,7 +266,7 @@ export default function Topbar({
               )}
               {isVideo ? (videoFormat === "gif" ? "Export GIF" : "Export video") : "Export"}
               {isVideo && (
-                <span className="text-[10px]">
+                <span className="hidden text-[10px] sm:inline">
                   {videoFormat === "gif" ? `${gif.fps} fps · ${gif.maxWidth}px` : videoMuted ? "Silent" : "Audio on"}
                 </span>
               )}

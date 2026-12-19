@@ -162,7 +162,7 @@ export default function BatchExport({
               canvas size. Annotations, crop and colour adjustments from this project are not applied.
             </p>
             <label
-              className="block rounded-lg border border-dashed border-panel-border p-4 text-center cursor-pointer"
+              className="block rounded-lg border border-dashed border-panel-border p-4 text-center cursor-pointer focus-within:ring-2 focus-within:ring-accent"
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 event.preventDefault();
@@ -197,11 +197,12 @@ export default function BatchExport({
         )}
         <div className="flex justify-end gap-2">
           {running ? (
-            <button className="rounded-md border border-panel-border px-3 py-1.5" onClick={() => active.current?.abort()}>
+            <button key="cancel" className="rounded-md border border-panel-border px-3 py-1.5" onClick={() => active.current?.abort()}>
               Cancel
             </button>
           ) : (
             <button
+              key="start"
               className="rounded-md bg-accent text-white px-3 py-1.5 disabled:opacity-50"
               disabled={!ready}
               onClick={start}

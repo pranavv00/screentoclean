@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { imageColors, suggestedBackgrounds } from "@/lib/palette";
 import { Check, LayoutTemplate, Palette, Shuffle, Trash2 } from "lucide-react";
 import { presetStyle, readMyPresets, writeMyPresets, type MyPreset } from "@/lib/myPresets";
-import { useEditorStore } from "@/store/useEditorStore";
+import { FLAT_TILT, useEditorStore } from "@/store/useEditorStore";
 import { backgroundCategories, backgroundPresets } from "@/data/backgrounds";
 import { masterPresets } from "@/data/presets";
 import BrandSwatches from "./BrandSwatches";
@@ -102,6 +102,8 @@ function GradientBuilder() {
           onChange={(event) => apply({ to: event.target.value })}
         />
       </div>
+      <BrandSwatches label="Gradient start" onPick={(color) => apply({ from: color })} />
+      <BrandSwatches label="Gradient end" onPick={(color) => apply({ to: color })} />
       <label className="block">
         Angle · {angle}°
         <input
@@ -332,6 +334,7 @@ function MyPresets() {
               const video = useEditorStore.getState().isVideo;
               useEditorStore.setState({
                 deviceMockup: "none",
+                tilt: FLAT_TILT,
                 ...preset.style,
                 ...(video ? { aspectRatio: "auto" as const } : {}),
                 activePresetId: null,
