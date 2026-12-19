@@ -114,7 +114,7 @@ export const useCases: UseCase[] = [
     ],
     limits: [
       "Highlighting is a small built-in tokenizer, not a full language parser.",
-      "Long lines are kept whole rather than wrapped, so very wide code makes a wide image.",
+      "Lines longer than 160 characters are cut off with an ellipsis rather than wrapped, and the editor says when that happens.",
     ],
     faqs: [
       { question: "Can I edit the code after creating the image?", answer: "The snippet is rendered to an image once. To change the code, open Code or text to image again and create a new one." },
@@ -167,7 +167,7 @@ export const useCases: UseCase[] = [
       "Tall sizes like Instagram story leave a lot of background around a wide screenshot.",
     ],
     faqs: [
-      { question: "Can I use a size that is not in the list?", answer: "Yes. Custom canvas takes any width and height up to 16,384 pixels per side and ratios from 1:8 to 8:1." },
+      { question: "Can I use a size that is not in the list?", answer: "Yes. Custom canvas takes any width and height up to 16,384 pixels per side, at most 64 megapixels in total, and ratios from 1:8 to 8:1." },
       { question: "Which size should I use for a link preview?", answer: "Open Graph, 1200×630." },
     ],
     image: { src: "/use-cases/social-media-screenshot-sizes.png", width: 1080, height: 1080, alt: "The sample screenshot exported as a 1080 by 1080 Instagram post" },

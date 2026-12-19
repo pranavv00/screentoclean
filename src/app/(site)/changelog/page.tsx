@@ -34,7 +34,7 @@ const releases: { date: string; groups: { label: string; items: string[] }[] }[]
         items: [
           "Blur, pixelate and the magnifier can no longer expose pixels under a Redact mask.",
           "Blur and pixelate average every pixel in the region.",
-          "Long code lines stay whole and wrap in linear time.",
+          "Code lines longer than 160 characters are cut off with an ellipsis, and the editor says so.",
           "The magnifier is hit-tested as the circle it draws.",
           "Spotlight outlines use the chosen colour and size; step numbers stay unique.",
           "Malformed or undecodable backups are refused without partial imports.",
