@@ -78,7 +78,7 @@ export default function CodeSnippet({ close }: { close: () => void }) {
     const state = useEditorStore.getState();
     state.setImage(URL.createObjectURL(blob), false);
     // The snippet draws its own window chrome, so the editor frame would double it.
-    useEditorStore.setState({ browserFrame: "none", name: options.title.trim() || (options.language === "text" ? "Text snippet" : "Code snippet") });
+    useEditorStore.setState({ browserFrame: "none", name: options.title.trim().slice(0, 80) || (options.language === "text" ? "Text snippet" : "Code snippet") });
     dismiss();
   }
 

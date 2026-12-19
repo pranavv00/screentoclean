@@ -224,8 +224,18 @@ test("cancel downloads nothing and leaves the project as it was", async ({ page 
   const downloads: string[] = [];
   page.on("download", (download) => downloads.push(download.suggestedFilename()));
   const dialog = await open(page, "Export all sizes…");
-  await dialog.getByRole("button", { name: "Download ZIP" }).click();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  // Cancel from inside the page as soon as the button exists: a round trip per click lets a fast export finish first.
+  await dialog.getByRole("button", { name: "Download ZIP" }).evaluate((start: HTMLButtonElement) => {
+    start.click();
+    const timer = setInterval(() => {
+      const cancel = [...document.querySelectorAll<HTMLButtonElement>("dialog[open] button")].find(
+        (button) => button.textContent?.trim() === "Cancel",
+      );
+      if (!cancel) return;
+      clearInterval(timer);
+      cancel.click();
+    }, 0);
+  });
   await expect(dialog.getByRole("status")).toHaveText("Cancelled. Nothing was downloaded.");
   await page.waitForTimeout(1500);
   expect(downloads).toEqual([]);

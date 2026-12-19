@@ -103,13 +103,13 @@ export async function exportSizes(
 
 /** Unique archive names from the source file names: `shot.png`, `shot-2.png`, … */
 export function uniqueNames(files: string[], format: ExportFormat) {
-  const seen = new Map<string, number>();
+  const taken = new Set<string>();
   return files.map((file) => {
     const stem = safe(file.replace(/\.[^.]*$/, ""));
-    const key = stem.toLowerCase();
-    const count = (seen.get(key) ?? 0) + 1;
-    seen.set(key, count);
-    return `${stem}${count > 1 ? "-" + count : ""}.${extension(format)}`;
+    let name = stem;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${stem}-${n}`;
+    taken.add(name.toLowerCase());
+    return `${name}.${extension(format)}`;
   });
 }
 

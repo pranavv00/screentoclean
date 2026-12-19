@@ -124,6 +124,8 @@ function newLayer(
 ) {
   let item: Layer = {
     ...style,
+    // Only text kinds keep the draft: any other layer would carry text the user deleted into saved projects.
+    text: kind === "Text" || kind === "Callout" || kind === "Emoji" ? style.text : "",
     kind,
     ...start,
     w: end.x - start.x,
