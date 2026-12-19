@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
-import { Code2, Command, Eye, EyeOff, Maximize, MessageSquareQuote, Monitor, Moon, PanelLeft, Redo2, Sun, Undo2 } from "lucide-react";
+import { Code2, Command, Eye, EyeOff, LayoutGrid, Maximize, MessageSquareQuote, Monitor, Moon, PanelLeft, Redo2, Sun, Undo2 } from "lucide-react";
 import { useEditorStore } from "@/store/useEditorStore";
 import { backgroundPresets } from "@/data/backgrounds";
 import { stopScreenRecording } from "@/lib/screenRecorder";
@@ -17,6 +17,7 @@ import { useComposition } from "./useComposition";
 import MarkupEditor, { type Tool } from "./MarkupEditor";
 import CodeSnippet from "./CodeSnippet";
 import PostCard from "./PostCard";
+import Combine from "./Combine";
 import BatchExport, { type BatchMode } from "./BatchExport";
 import type { ExportSettings } from "@/lib/batch";
 import "./studio.css";
@@ -44,6 +45,7 @@ export default function Workspace() {
   const [shortcuts, setShortcuts] = useState(false);
   const [code, setCode] = useState(false);
   const [post, setPost] = useState(false);
+  const [combine, setCombine] = useState(false);
   const [batch, setBatch] = useState<{ mode: BatchMode; settings: ExportSettings } | null>(null);
   const [error, setError] = useState("");
   const image = useEditorStore((state) => state.image);
@@ -216,6 +218,15 @@ export default function Workspace() {
       >
         <MessageSquareQuote />
       </button>
+      <button
+        id="combine-images"
+        title="Combine screenshots"
+        className="grid"
+        disabled={capturing || exporting}
+        onClick={() => setCombine(true)}
+      >
+        <LayoutGrid />
+      </button>
       <button title="Commands (⌘/Ctrl K)" className="grid" onClick={() => setPalette(true)}>
         <Command />
       </button>
@@ -300,6 +311,7 @@ export default function Workspace() {
       </div>
       {code && <CodeSnippet close={() => setCode(false)} />}
       {post && <PostCard close={() => setPost(false)} />}
+      {combine && <Combine close={() => setCombine(false)} />}
       {batch && <BatchExport {...batch} close={() => setBatch(null)} />}
       {palette && (
         <Commands
@@ -342,6 +354,7 @@ export default function Workspace() {
                   },
                   { label: "Create image from code or text", run: () => setCode(true) },
                   { label: "Create image from a post card", run: () => setPost(true) },
+                  { label: "Combine screenshots into one image", run: () => setCombine(true) },
                   ...(!image ? [{ label: "Try sample project", run: () => sample() }] : []),
                 ]
               : []),
