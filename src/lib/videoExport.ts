@@ -8,8 +8,10 @@ import type {
   BackgroundType,
   Border,
   BrowserFrame,
+  DeviceBezel,
   DeviceMockup,
   ExportFormat,
+  Headline,
   ShadowStyle,
   CardTransform,
   Logo,
@@ -21,7 +23,11 @@ import {
   FRAME_FONT,
   WATERMARK_FONT,
   WATERMARK_MARGIN,
+  bezelColors,
+  drawnDevice,
   fitAspect,
+  headlineFont,
+  type layoutHeadline,
   frameColors,
   frameKind,
   hasShadow,
@@ -59,6 +65,10 @@ interface Composition {
   /** Decoded image for backgroundType "image". */
   backgroundImage?: HTMLImageElement;
   frameTitle: string;
+  deviceBezel: DeviceBezel;
+  headline: Headline | null;
+  /** The headline wrapped in preview px by the same function the preview renders. */
+  headlineLayout: ReturnType<typeof layoutHeadline>;
 }
 
 /**
@@ -210,6 +220,21 @@ function drawFrame(
     ctx.drawImage(logoImage, box.x, box.y, box.width, box.height);
     ctx.restore();
   }
+  const { headline, headlineLayout } = opts;
+  if (headline && headlineLayout) {
+    const pad = opts.padding * scale;
+    const top = headline.position === "top" ? pad : offCanvas.height - pad - headlineLayout.height * scale;
+    ctx.save();
+    ctx.fillStyle = headline.color;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = headline.align;
+    const x = headline.align === "left" ? pad : offCanvas.width / 2;
+    for (const line of headlineLayout.lines) {
+      ctx.font = headlineFont(line.weight, line.size * scale);
+      ctx.fillText(line.text, x, top + (line.y + line.height / 2) * scale);
+    }
+    ctx.restore();
+  }
   const { watermark } = opts;
   if (!watermark?.text.trim()) return;
   const m = WATERMARK_MARGIN * scale;
@@ -304,10 +329,15 @@ function drawScene(
   // 4) Calculate content area (inside padding)
   const pad = padding * scale;
   const auto = aspectRatio === "auto" && deviceMockup === "none";
+  // The headline band comes out of the canvas on its side; the card centres in what is left, as in the preview.
+  const band = opts.headline && opts.headlineLayout ? opts.headlineLayout.band * scale : 0;
+  const bandTop = opts.headline?.position === "top" ? band : 0;
   const contentW = auto ? opts.frameWidth * scale : cw - pad * 2;
-  const contentH = auto ? opts.frameHeight * scale : ch - pad * 2;
+  const contentH = auto ? opts.frameHeight * scale : ch - pad * 2 - band;
   const contentX = (cw - contentW) / 2;
-  const contentY = (ch - contentH) / 2;
+  const contentY = bandTop + (ch - band - contentH) / 2;
+  const colors = bezelColors(opts.deviceBezel);
+  const device = drawnDevice(deviceMockup);
 
   if (deviceMockup === "none" && isTilted(opts.tilt)) {
     drawTiltedCard(ctx, offCanvas, mediaEl, opts, scale, time, {
@@ -345,7 +375,38 @@ function drawScene(
   }
 
   // 5) Render mockups or normal video
-  if (deviceMockup === "iphone") {
+  if (device) {
+    const { width: u, height: deviceH } = fitAspect(contentW, contentH, device.aspect);
+    const x0 = contentX + (contentW - u) / 2;
+    const y0 = contentY + (contentH - deviceH) / 2;
+    const rect = (part: { x: number; y: number; w: number; h: number; r: number }) =>
+      drawRoundedRect(ctx, x0 + part.x * u, y0 + part.y * u, part.w * u, part.h * u, part.r * u);
+    for (const part of device.parts) {
+      ctx.save();
+      if (part.fill === "body" && hasShadow(shadow, shadowStyle)) {
+        ctx.shadowColor = shadowColor(shadowStyle);
+        ctx.shadowBlur = shadow * scale;
+        ctx.shadowOffsetY = shadowStyle.offsetY * scale;
+      }
+      ctx.fillStyle = colors[part.fill];
+      rect(part);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.save();
+    rect(device.screen);
+    ctx.fillStyle = "#000";
+    ctx.fill();
+    ctx.clip();
+    const s = device.screen;
+    drawImageWithFit(ctx, mediaEl, "cover", x0 + s.x * u, y0 + s.y * u, s.w * u, s.h * u);
+    ctx.restore();
+    for (const part of device.over) {
+      ctx.fillStyle = colors[part.fill];
+      rect(part);
+      ctx.fill();
+    }
+  } else if (deviceMockup === "iphone") {
     const { width: phoneW, height: phoneH } = fitAspect(contentW, contentH, DEVICE_ASPECT.iphone);
 
     const phoneX = contentX + (contentW - phoneW) / 2;
@@ -366,7 +427,7 @@ function drawScene(
     }
 
     // bezel
-    ctx.fillStyle = "#16161a";
+    ctx.fillStyle = colors.body;
     drawRoundedRect(ctx, phoneX, phoneY, phoneW, phoneH, r);
     ctx.fill();
 
@@ -421,7 +482,7 @@ function drawScene(
     }
 
     // bezel
-    ctx.fillStyle = "#1e1e24";
+    ctx.fillStyle = colors.body;
     drawRoundedRect(ctx, phoneX, phoneY, phoneW, phoneH, r);
     ctx.fill();
 
@@ -459,8 +520,8 @@ function drawScene(
       const factor = isFront ? 1 : 0.88;
       const w = phoneWidth * factor;
       const h = phoneHeight * factor;
-      const x = (cw - w) / 2 + phoneWidth * (isFront ? 0.55 : -0.55);
-      const y = (ch - h) / 2 + phoneHeight * (isFront ? -0.04 : 0.04);
+      const x = contentX + (contentW - w) / 2 + phoneWidth * (isFront ? 0.55 : -0.55);
+      const y = contentY + (contentH - h) / 2 + phoneHeight * (isFront ? -0.04 : 0.04);
       const bezel = 8 * scale * factor;
       const r = 36 * scale * factor;
 
@@ -477,7 +538,7 @@ function drawScene(
       ctx.restore();
 
       // bezel
-      ctx.fillStyle = "#16161a";
+      ctx.fillStyle = colors.body;
       drawRoundedRect(ctx, x, y, w, h, r);
       ctx.fill();
 

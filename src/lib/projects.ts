@@ -21,6 +21,8 @@ export function snapshot({
   logo,
   backgroundBlur,
   frameTitle,
+  headline,
+  deviceBezel,
 }: ReturnType<typeof useEditorStore.getState>) {
   return {
     padding,
@@ -43,6 +45,8 @@ export function snapshot({
     logo,
     backgroundBlur,
     frameTitle,
+    headline,
+    deviceBezel,
   };
 }
 
