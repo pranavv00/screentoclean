@@ -8,7 +8,8 @@ export type UseCase = {
   description: string;
   h1: string;
   lead: string;
-  cta: { href: "/editor" | "/editor#sample"; text: string };
+  /** Editor deep link, see `parseIntent` in src/lib/intent.ts. */
+  cta: { href: `/editor${"" | `#${string}`}`; text: string };
   steps: { title: string; body: string }[];
   limits: string[];
   faqs: { question: string; answer: string }[];
@@ -52,7 +53,7 @@ export const useCases: UseCase[] = [
     description: "Hide emails, names and keys in a screenshot with blur, pixelate or solid redaction. A local OCR scan flags likely sensitive lines. Nothing is uploaded.",
     h1: "Hide private text in a screenshot",
     lead: "Blur and pixelate soften what is behind them. Redact covers it with solid black, which is what you want for passwords, tokens and anything you would regret sharing.",
-    cta: { href: "/editor", text: "Open the editor" },
+    cta: { href: "/editor#sample&tool=Blur", text: "Blur part of the sample" },
     steps: [
       { title: "Open Crop, annotate & redact.", body: "It is in the left panel once a screenshot is loaded." },
       { title: "Pick the tool.", body: "Press B for Blur or X for Pixelate, or choose Redact from the toolbar. Drag over the area to cover." },
@@ -79,7 +80,7 @@ export const useCases: UseCase[] = [
     description: "Add arrows, boxes, text, numbered steps, highlights, a spotlight or a magnifier to a screenshot in your browser. Keyboard shortcuts for every main tool.",
     h1: "Point at the thing in a screenshot",
     lead: "Bug reports and docs read faster when the screenshot shows where to look. Draw an arrow, number the steps, or dim everything except the button that matters.",
-    cta: { href: "/editor#sample", text: "Annotate the sample" },
+    cta: { href: "/editor#sample&tool=Arrow", text: "Annotate the sample" },
     steps: [
       { title: "Open Crop, annotate & redact.", body: "The screenshot opens in the annotation editor with the tools along the top." },
       { title: "Draw.", body: "Arrow, Box, Ellipse, Highlight, Pen and Line are drag-to-draw. Text, Step, Emoji (E) and Callout (N) are click-to-place." },
@@ -104,7 +105,7 @@ export const useCases: UseCase[] = [
     description: "Turn a code snippet into an image with syntax highlighting, a window title and the same backgrounds as screenshots. JavaScript, Python, Go, Rust and more.",
     h1: "Turn a code snippet into an image",
     lead: "Paste code, pick a theme and a language, and you get a highlighted image on the same backgrounds as screenshots. Useful where code blocks do not render, like social posts and slides.",
-    cta: { href: "/editor", text: "Open the editor" },
+    cta: { href: "/editor#open=code", text: "Turn code into an image" },
     steps: [
       { title: "Open Code or text to image.", body: "Use the button in the editor, or ⌘K and Create image from code or text." },
       { title: "Paste the code.", body: "Choose the language: JavaScript / TypeScript, Python, JSON, HTML, CSS, Bash, Go or Rust. Text (wrapped) is for prose." },
@@ -129,7 +130,7 @@ export const useCases: UseCase[] = [
     description: "Make a 1200×630 Open Graph image from a screenshot or a code snippet. Pick the Open Graph size, style the background and export a PNG.",
     h1: "Make a 1200×630 Open Graph image",
     lead: "Link previews on X, LinkedIn, Slack and most chat apps use a 1200×630 image. Set the canvas to that size once and everything you style fits it.",
-    cta: { href: "/editor#sample", text: "Make one from the sample" },
+    cta: { href: "/editor#sample&size=og", text: "Make a 1200×630 card from the sample" },
     steps: [
       { title: "Load the screenshot.", body: "Paste it, drop it, or use Code or text to image for a snippet card." },
       { title: "Choose Open Graph in the Sizes menu.", body: "It sits under Aspect ratio and sets the canvas to exactly 1200×630." },
@@ -154,7 +155,7 @@ export const useCases: UseCase[] = [
     description: "Exact pixel sizes for X posts and headers, LinkedIn, Instagram posts and stories, YouTube thumbnails, Product Hunt and Dribbble, built into the editor.",
     h1: "Screenshot sizes for each platform",
     lead: "Each platform crops differently, so a screenshot that looks fine on X gets cut on Instagram. The editor has these sizes built in: " + sizeList + ".",
-    cta: { href: "/editor#sample", text: "Try the sizes on the sample" },
+    cta: { href: "/editor#sample&size=x", text: "Try the sizes on the sample" },
     steps: [
       { title: "Load the screenshot.", body: "Paste, drop, or ⌘O." },
       { title: "Open the Sizes menu.", body: "It is under Aspect ratio in the left panel. Pick the platform." },
@@ -179,7 +180,7 @@ export const useCases: UseCase[] = [
     description: "Place a screenshot inside an iPhone, an iPad or two iPhones side by side, on any background. Free, in your browser, nothing uploaded.",
     h1: "Put a screenshot in a phone or tablet",
     lead: "App screenshots read better in a device. Choose iPhone, iPad or 2 iPhones and the screenshot fills the screen area on whatever background you pick.",
-    cta: { href: "/editor", text: "Open the editor" },
+    cta: { href: "/editor#sample", text: "Try a mockup on the sample" },
     steps: [
       { title: "Load a mobile screenshot.", body: "A portrait capture fits the iPhone best. Wider ones suit the iPad." },
       { title: "Choose Device mockup.", body: "iPhone, iPad or 2 iPhones, in the left panel." },

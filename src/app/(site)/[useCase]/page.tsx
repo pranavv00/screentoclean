@@ -87,6 +87,11 @@ export default async function UseCasePage({ params }: PageProps<"/[useCase]">) {
             <Link href={item.cta.href} className="inline-flex items-center whitespace-nowrap rounded-lg bg-(--violet) px-5 py-3 text-[15px] font-medium text-white hover:bg-(--violet-hover)">
               {item.cta.text}
             </Link>
+            {item.cta.href !== "/editor" && (
+              <Link href="/editor" className="text-[15px] font-medium underline underline-offset-4 decoration-(--line-strong) hover:decoration-current">
+                Open the editor
+              </Link>
+            )}
             <span className="text-sm text-(--secondary)">Free, no account, nothing uploaded</span>
           </div>
           <figure className="mt-14 border-t border-(--line) pt-8">

@@ -7,7 +7,8 @@ import Timeline from "./Timeline";
 import CaptionOverlay from "./CaptionOverlay";
 import { zoomAt } from "@/lib/clip";
 import Viewport from "./Viewport";
-import { UploadCloud, ZoomIn } from "lucide-react";
+import { ZoomIn } from "lucide-react";
+import EmptyState from "./EmptyState";
 import { generateMotionZoomKeyframes, zoomToTransform } from "@/lib/autoZoom";
 import {
   DEVICE_ASPECT,
@@ -459,17 +460,7 @@ export default function CanvasArea({
           )}
           {!image ? (
             <div className="stage-empty">
-              <button onClick={open}>
-                <UploadCloud size={36} className="text-accent mb-2" />
-                {isDragActive ? "Drop to import" : "Drag & drop a screenshot or video"}
-                <small>Click to browse or paste with ⌘ / Ctrl + V</small>
-              </button>
-              <button
-                className="rounded-md bg-accent text-white text-xs px-4 py-2 font-medium"
-                onClick={() => sample()}
-              >
-                Try a sample project
-              </button>
+              <EmptyState open={open} drag={isDragActive} sample={sample} importFiles={onDrop} />
             </div>
           ) : deviceMockup === "two-iphones" ? (
             <div
