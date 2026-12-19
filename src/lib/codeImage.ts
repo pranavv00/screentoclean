@@ -223,17 +223,19 @@ function wrap(context: CanvasRenderingContext2D, text: string, width: number) {
 }
 
 function clip(line: Token[]) {
-  let columns = 0;
+  if (line.reduce((sum, token) => sum + token.text.length, 0) <= MAX_COLUMNS) return { line, clipped: false };
+  // Keep MAX_COLUMNS - 1 characters so the ellipsis fills the last column.
+  let room = MAX_COLUMNS - 1;
   const out: Token[] = [];
   for (const token of line) {
-    if (columns + token.text.length > MAX_COLUMNS) {
-      out.push({ text: token.text.slice(0, MAX_COLUMNS - columns - 1) + "…", type: token.type });
-      return { line: out, clipped: true };
+    if (token.text.length >= room) {
+      out.push({ text: token.text.slice(0, room) + "…", type: token.type });
+      break;
     }
-    columns += token.text.length;
     out.push(token);
+    room -= token.text.length;
   }
-  return { line: out, clipped: false };
+  return { line: out, clipped: true };
 }
 
 /** Draws the snippet on a 2× canvas. `notice` explains any truncation. */
