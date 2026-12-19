@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Code2, Command, Eye, EyeOff, Maximize, MessageSquareQuote, Monitor, Moon, PanelLeft, Redo2, Sun, Undo2 } from "lucide-react";
 import { useEditorStore } from "@/store/useEditorStore";
 import { backgroundPresets } from "@/data/backgrounds";
@@ -18,6 +18,8 @@ import MarkupEditor, { type Tool } from "./MarkupEditor";
 import CodeSnippet from "./CodeSnippet";
 import PostCard from "./PostCard";
 import BatchExport, { type BatchMode } from "./BatchExport";
+import FirstRun, { showTips } from "./FirstRun";
+import { applyIntent, parseIntent, type Actions, type Intent } from "@/lib/intent";
 import type { ExportSettings } from "@/lib/batch";
 import "./studio.css";
 
@@ -55,6 +57,35 @@ export default function Workspace() {
   const history = useHistory();
   const { available, move } = history;
   const ThemeIcon = theme === "System" ? Monitor : theme === "Light" ? Sun : Moon;
+  const [tips, setTips] = useState(false);
+  const pending = useRef<Intent | null>(null);
+  const actions: Actions = {
+    sample,
+    tool: setTool,
+    code: () => setCode(true),
+    post: () => setPost(true),
+    batch: () => {
+      const { exportFormat } = useEditorStore.getState();
+      setBatch({ mode: "batch", settings: { format: exportFormat, scale: 2, quality: 95 } });
+    },
+  };
+  /** Applies the editor link in the URL hash, then clears it. Returns whether there was one. */
+  const launch = useEffectEvent(() => {
+    const intent = parseIntent(location.hash);
+    if (location.hash) window.history.replaceState(window.history.state, "", location.pathname + location.search);
+    if (!intent) return false;
+    if (
+      intent.sample &&
+      useEditorStore.getState().image &&
+      !window.confirm("Replace your current work with the sample project?")
+    )
+      return true;
+    pending.current = applyIntent(intent, actions);
+    return true;
+  });
+  const arrive = useEffectEvent(() => {
+    if (pending.current) pending.current = applyIntent(pending.current, actions);
+  });
   function changeTheme(value: Theme) {
     setTheme(value);
     try {
@@ -73,16 +104,15 @@ export default function Workspace() {
     } catch {
       /* Session only. */
     }
-    if (/^#sample(:|$)/.test(location.hash)) {
-      if (
-        !useEditorStore.getState().image ||
-        window.confirm("Replace your current work with the sample project?")
-      ) {
-        sample(location.hash.split(":")[1]);
-      }
-      window.history.replaceState(window.history.state, "", location.pathname + location.search);
-    }
+    if (!launch() && showTips()) requestAnimationFrame(() => setTips(true));
+    const onHash = () => launch();
+    window.addEventListener("hashchange", onHash);
+    const stopWaiting = useEditorStore.subscribe((next, previous) => {
+      if (next.image && !previous.image) arrive();
+    });
     return () => {
+      stopWaiting();
+      window.removeEventListener("hashchange", onHash);
       desktop.removeEventListener("change", close);
       stopScreenRecording();
     };
@@ -367,6 +397,7 @@ export default function Workspace() {
             { label: preview ? "Exit preview" : "Preview", run: togglePreview },
             ...(document.fullscreenEnabled ? [{ label: "Toggle fullscreen", run: fullscreen }] : []),
             { label: "Keyboard shortcuts", shortcut: "?", run: () => setShortcuts(true) },
+            { label: "Show tips", run: () => setTips(true) },
             ...themes.map((value) => ({ label: value + " theme", run: () => changeTheme(value) })),
             ...(composition.image && !composition.pending && !capturing && !exporting
               ? [
@@ -392,6 +423,7 @@ export default function Workspace() {
         />
       )}
       {shortcuts && <Shortcuts close={() => setShortcuts(false)} />}
+      {tips && <FirstRun close={() => setTips(false)} />}
     </div>
   );
 }
