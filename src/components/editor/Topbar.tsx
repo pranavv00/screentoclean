@@ -10,6 +10,8 @@ import { ChevronDown, Copy, Download, Scan, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useEditorStore, type ExportFormat } from "@/store/useEditorStore";
 import type { GifSettings } from "@/lib/videoExport";
+import type { PdfPage } from "@/lib/pdf";
+import ShareMenu from "./ShareMenu";
 
 const untitled = "Untitled project";
 
@@ -67,6 +69,12 @@ export async function compositionOptions(
   };
 }
 
+async function toPdf(jpeg: Blob, name: string, page: PdfPage) {
+  const { jpegToPdf } = await import("@/lib/pdf");
+  const bytes = jpegToPdf(new Uint8Array(await jpeg.arrayBuffer()), name.trim() || untitled, page);
+  return new Blob([bytes], { type: "application/pdf" });
+}
+
 export default function Topbar({
   tools,
   image,
@@ -95,6 +103,8 @@ export default function Topbar({
   const custom = outputSize(aspectRatio);
   const dimensions = custom ? `${custom.width}×${custom.height}` : `${scale}×`;
   const [quality, setQuality] = useState(95);
+  const [pdf, setPdf] = useState<PdfPage | null>(null);
+  const shownFormat = pdf ? "pdf" : exportFormat;
   const [status, setStatus] = useState("");
   const [job, setJob] = useState<"video" | "image" | "copy" | null>(null);
   const [videoFormat, setVideoFormat] = useState<"video" | "gif">("video");
@@ -150,7 +160,7 @@ export default function Topbar({
           setStatus("Clipboard access unavailable. Download a PNG instead.");
         } else {
           const result = await blob;
-          if (!signal.aborted) download(result, name);
+          if (!signal.aborted) download(pdf ? await toPdf(result, name, pdf) : result, name);
         }
       }
     } catch (error) {
@@ -202,16 +212,28 @@ export default function Topbar({
       {tools}
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         {!isVideo && (
-          <button
-            onClick={() => runExport(true)}
-            disabled={disabled}
-            aria-label="Copy"
-            title="Copy PNG to clipboard"
-            className="flex h-8 items-center gap-2 rounded-md px-2 hover:bg-foreground/5 disabled:opacity-50"
-          >
-            {job === "copy" ? <Loader2 size={15} className="animate-spin" /> : <Copy size={15} />}
-            <span className="hidden sm:inline">Copy</span>
-          </button>
+          <div className="flex items-center">
+            <button
+              onClick={() => runExport(true)}
+              disabled={disabled}
+              aria-label="Copy"
+              title="Copy PNG to clipboard"
+              className="flex h-8 items-center gap-2 rounded-md px-2 hover:bg-foreground/5 disabled:opacity-50"
+            >
+              {job === "copy" ? <Loader2 size={15} className="animate-spin" /> : <Copy size={15} />}
+              <span className="hidden sm:inline">Copy</span>
+            </button>
+            {image && (
+              <ShareMenu
+                image={image}
+                name={name}
+                scale={scale}
+                disabled={disabled}
+                copyPng={() => runExport(true)}
+                setStatus={setStatus}
+              />
+            )}
+          </div>
         )}
         {job === "video" ? (
           <button
@@ -315,12 +337,12 @@ export default function Topbar({
                     setWebp(probe.toDataURL("image/webp").startsWith("data:image/webp"));
                   }}
                   popoverTarget="image-settings"
-                  aria-label={`Image settings ${exportFormat.toUpperCase()} · ${dimensions}`}
+                  aria-label={`Image settings ${shownFormat.toUpperCase()} · ${dimensions}`}
                   title="Image settings"
                   className="flex h-8 items-center gap-1 rounded-r-md border-l border-white/30 px-2 hover:bg-black/10"
                 >
                   <span className="hidden uppercase sm:block">
-                    {exportFormat} · {dimensions}
+                    {shownFormat} · {dimensions}
                   </span>
                   <ChevronDown size={14} />
                 </button>
@@ -334,16 +356,35 @@ export default function Topbar({
                     Image format
                     <select
                       className="rounded-md border border-panel-border bg-panel p-1"
-                      value={exportFormat}
-                      onChange={(event) => setExportFormat(event.target.value as ExportFormat)}
+                      value={shownFormat}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setPdf(value === "pdf" ? (pdf ?? "image") : null);
+                        setExportFormat(value === "pdf" ? "jpeg" : (value as ExportFormat));
+                      }}
                     >
                       <option value="png">PNG</option>
                       <option value="jpeg">JPEG</option>
                       <option disabled={!webp} value="webp">
                         {webp ? "WebP" : "WebP unavailable"}
                       </option>
+                      <option value="pdf">PDF</option>
                     </select>
                   </label>
+                  {pdf && (
+                    <label className="flex items-center justify-between">
+                      PDF page
+                      <select
+                        className="rounded-md border border-panel-border bg-panel p-1"
+                        value={pdf}
+                        onChange={(event) => setPdf(event.target.value as PdfPage)}
+                      >
+                        <option value="image">Image size</option>
+                        <option value="a4">A4, fit</option>
+                        <option value="letter">Letter, fit</option>
+                      </select>
+                    </label>
+                  )}
                   {custom ? (
                     <p>Output size · {dimensions} px</p>
                   ) : (
@@ -376,7 +417,9 @@ export default function Topbar({
                     </label>
                   )}
                   {exportFormat === "jpeg" && (
-                    <p className="text-muted">JPEG fills transparent areas with white.</p>
+                    <p className="text-muted">
+                      {pdf ? "PDF embeds a JPEG and" : "JPEG"} fills transparent areas with white.
+                    </p>
                   )}
                   {(["sizes", "batch"] as const).map((mode) => (
                     <button
